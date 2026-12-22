@@ -106,40 +106,40 @@ function Write-Utf8File {
     [System.IO.File]::WriteAllText($Path, $Value, $utf8NoBom)
 }
 
-function Get-PackageVersion {
+function Get-WorkspaceVersion {
     param([Parameter(Mandatory = $true)] [string] $CargoTomlPath)
 
     $text = Get-Content -LiteralPath $CargoTomlPath -Raw
-    $packageMatch = [regex]::Match($text, '(?ms)^\[package\]\r?\n(?<body>.*?)(?=^\[|\z)')
+    $packageMatch = [regex]::Match($text, '(?ms)^\[workspace\.package\]\r?\n(?<body>.*?)(?=^\[|\z)')
     if (-not $packageMatch.Success) {
-        throw "Could not find [package] in Cargo.toml."
+        throw "Could not find [workspace.package] in Cargo.toml."
     }
 
     $versionMatch = [regex]::Match($packageMatch.Value, '(?m)^(?<prefix>version\s*=\s*")(?<version>[^"]+)(?<suffix>")')
     if (-not $versionMatch.Success) {
-        throw "Could not find package.version in Cargo.toml."
+        throw "Could not find workspace.package.version in Cargo.toml."
     }
 
     return $versionMatch.Groups["version"].Value
 }
 
-function Set-PackageVersion {
+function Set-WorkspaceVersion {
     param(
         [Parameter(Mandatory = $true)] [string] $CargoTomlPath,
         [Parameter(Mandatory = $true)] [string] $NewVersion
     )
 
     $text = Get-Content -LiteralPath $CargoTomlPath -Raw
-    $packageMatch = [regex]::Match($text, '(?ms)^\[package\]\r?\n(?<body>.*?)(?=^\[|\z)')
+    $packageMatch = [regex]::Match($text, '(?ms)^\[workspace\.package\]\r?\n(?<body>.*?)(?=^\[|\z)')
     if (-not $packageMatch.Success) {
-        throw "Could not find [package] in Cargo.toml."
+        throw "Could not find [workspace.package] in Cargo.toml."
     }
 
     $versionRegex = [regex]::new('(?m)^(?<prefix>version\s*=\s*")(?<version>[^"]+)(?<suffix>")')
     $updatedPackage = $versionRegex.Replace($packageMatch.Value, "`${prefix}$NewVersion`${suffix}", 1)
 
     if ($updatedPackage -eq $packageMatch.Value) {
-        throw "Could not update package.version in Cargo.toml."
+        throw "Could not update workspace.package.version in Cargo.toml."
     }
 
     $updatedText = $text.Remove($packageMatch.Index, $packageMatch.Length).Insert($packageMatch.Index, $updatedPackage)
@@ -329,7 +329,7 @@ if ($isBeta) {
     $Prerelease = $true
 }
 
-$currentVersion = Get-PackageVersion $cargoToml
+$currentVersion = Get-WorkspaceVersion $cargoToml
 if (-not $Version) {
     $Version = ConvertTo-NextVersion $currentVersion $Bump -Beta:$isBeta
 }
@@ -370,13 +370,13 @@ if ($ReleaseNotesFile) {
     Write-Utf8File $notesPath (New-GeneratedReleaseNotes $Version -Beta:$isBeta)
 }
 
-Set-PackageVersion $cargoToml $Version
+Set-WorkspaceVersion $cargoToml $Version
 
-Invoke-Checked cargo @("check")
+Invoke-Checked cargo @("check", "--workspace")
 $lockVersion = Get-LockPackageVersion $cargoLock "prime"
 if ($lockVersion -ne $Version) {
     Invoke-Checked cargo @("update", "-p", "prime")
-    Invoke-Checked cargo @("check")
+    Invoke-Checked cargo @("check", "--workspace")
     $lockVersion = Get-LockPackageVersion $cargoLock "prime"
     if ($lockVersion -ne $Version) {
         throw "Cargo.lock still has prime version '$lockVersion' after updating; expected '$Version'."
@@ -384,7 +384,7 @@ if ($lockVersion -ne $Version) {
 }
 
 if (-not $SkipTests) {
-    Invoke-Checked cargo @("test")
+    Invoke-Checked cargo @("test", "--workspace")
 } else {
     Write-Warning "Skipping cargo test because -SkipTests was passed."
 }
