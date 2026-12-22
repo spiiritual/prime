@@ -2,10 +2,11 @@
 
 use std::path::PathBuf;
 
-use crate::launch::{
+use riot::launch::{
     VALORANT_OPEN_POLL_INTERVAL, VALORANT_OPEN_TIMEOUT, close_riot_processes, launch_valorant,
     wait_for_valorant_window,
 };
+
 use crate::login::files::{
     apply_launcher_session_backup, sync_current_launcher_session_backup,
     sync_signed_in_launcher_session,

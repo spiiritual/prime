@@ -1,10 +1,11 @@
+use riot::region::{Shard, ValorantRegion};
+
 use super::*;
 use std::path::PathBuf;
 
 use crate::account::AccountProfile;
 use crate::login::session::ApiIdentity;
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
-use crate::riot::region::{Shard, ValorantRegion};
 use crate::storage::StoredState;
 
 #[test]

@@ -7,7 +7,7 @@ use thiserror::Error;
 
 use std::os::windows::process::CommandExt;
 
-use crate::riot::chat_proxy::{ChatProxy, PresenceStatus};
+use crate::chat_proxy::{ChatProxy, PresenceStatus};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 

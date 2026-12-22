@@ -1174,8 +1174,7 @@ mod tests {
 
     #[test]
     fn an_account_added_again_is_still_the_presets_source() {
-        let mut account =
-            AccountProfile::new("Main", crate::riot::region::Shard::Na).expect("account");
+        let mut account = AccountProfile::new("Main", riot::region::Shard::Na).expect("account");
         let mut profile = GameSettingsProfileMetadata {
             id: "preset".to_string(),
             name: "Main settings".to_string(),

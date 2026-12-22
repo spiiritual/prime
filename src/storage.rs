@@ -7,13 +7,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use platform::UnknownFields;
 use platform::files::{replace_file_atomically, write_synced};
+use riot::chat_proxy::PresenceStatus;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::account::AccountProfile;
 use crate::aim_trainer::AimTrainerState;
 use crate::login::AccountId;
-use crate::riot::chat_proxy::PresenceStatus;
 
 const STORAGE_VERSION: u32 = 1;
 

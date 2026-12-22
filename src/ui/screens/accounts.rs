@@ -1384,8 +1384,8 @@ fn rank_color(rank: &CompetitiveRank) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::riot::region::Shard;
     use crate::ui::data::account_details::Busy;
+    use riot::region::Shard;
 
     #[test]
     fn relative_times_read_as_the_design_writes_them() {

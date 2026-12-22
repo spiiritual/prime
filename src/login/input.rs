@@ -1,7 +1,7 @@
+use riot::region::{Shard, ValorantRegion};
 use thiserror::Error;
 
 use crate::login::{AuthSession, LauncherSessionBackup};
-use crate::riot::region::{Shard, ValorantRegion};
 
 /// What signing in as a Riot account needs to know about it.
 #[derive(Clone, Debug, Default)]

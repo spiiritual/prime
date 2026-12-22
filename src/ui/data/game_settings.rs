@@ -1,3 +1,4 @@
+use riot::endpoints::player_preferences_base_url;
 use time::OffsetDateTime;
 
 use super::*;
@@ -7,7 +8,6 @@ use crate::game_settings::{
     apply_preset, new_profile_id,
 };
 use crate::login::session::{ApiIdentity, resolve_session};
-use crate::riot::endpoints::player_preferences_base_url;
 
 #[derive(Clone, Debug)]
 pub(in crate::ui) struct SavedGameSettingsResult {

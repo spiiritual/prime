@@ -15,13 +15,13 @@ use std::time::Duration;
 
 use iced::widget::operation::AbsoluteOffset;
 use iced::{Size, Subscription, Theme, window};
-
-use crate::login::AccountId;
-use crate::riot::chat_proxy::{ChatProxy, PresenceStatus};
-use crate::storage::{AccountRepository, StoredState};
-use aim::{AimMessage, AimTrainerTab};
 use platform::image_cache::{CacheUsage, ImageCache};
 use platform::updater::{AvailableUpdate, UpdateCheckOutcome};
+use riot::chat_proxy::{ChatProxy, PresenceStatus};
+
+use crate::login::AccountId;
+use crate::storage::{AccountRepository, StoredState};
+use aim::{AimMessage, AimTrainerTab};
 
 use crate::account_loading::LoadedAccounts;
 use crate::game_settings::GameSettingsProfileMetadata;
@@ -1221,7 +1221,7 @@ enum Message {
     LoginCaptureSignInTick,
     LoginCaptureSignInChecked(bool),
     ToggleStatusMenu,
-    PresenceStatusPicked(crate::riot::chat_proxy::PresenceStatus),
+    PresenceStatusPicked(riot::chat_proxy::PresenceStatus),
     CheckForAppUpdate,
     /// Checks another update channel, so its latest release can be installed.
     SwitchUpdateChannel(&'static str),

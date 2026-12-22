@@ -1,11 +1,10 @@
 use super::*;
 
 use iced::futures::stream::{self, StreamExt};
-
-use crate::riot::client::RiotApiError;
-use crate::riot::content::{MatchCatalog, WeaponContent};
-use crate::riot::local_client::{MatchScore, ScoreUnavailable, match_score, player_account_names};
-use crate::riot::models::{CoreGameMatchResponse, MatchLoadout, PregameMatchResponse};
+use riot::client::RiotApiError;
+use riot::content::{MatchCatalog, WeaponContent};
+use riot::local_client::{MatchScore, ScoreUnavailable, match_score, player_account_names};
+use riot::models::{CoreGameMatchResponse, MatchLoadout, PregameMatchResponse};
 
 use super::account_details::{
     AccountActivity, RefreshedApiContext, competitive_rank_from_mmr,
@@ -643,7 +642,7 @@ fn live_player(
     self_puuid: &str,
     character_id: &str,
     agent_pick: AgentPick,
-    identity: &crate::riot::models::MatchPlayerIdentity,
+    identity: &riot::models::MatchPlayerIdentity,
     catalog: Option<&MatchCatalog>,
 ) -> LivePlayer {
     LivePlayer {
@@ -867,8 +866,8 @@ pub(in crate::ui) fn agent_line(player: &LivePlayer, show_hidden: bool, own: boo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::riot::content::{Agent, Map, Queue, Weapon, WeaponSkin};
-    use crate::riot::models::{CoreGamePlayer, MatchPlayerIdentity, PregamePlayer, PregameTeam};
+    use riot::content::{Agent, Map, Queue, Weapon, WeaponSkin};
+    use riot::models::{CoreGamePlayer, MatchPlayerIdentity, PregamePlayer, PregameTeam};
 
     const JETT: &str = "add6443a-41bd-e414-f6ad-e58d267f4e95";
 
@@ -928,7 +927,7 @@ mod tests {
                 core_player("enemy", "Red", false),
                 core_player("coach", "Red", true),
             ],
-            matchmaking_data: queue.map(|queue| crate::riot::models::MatchmakingData {
+            matchmaking_data: queue.map(|queue| riot::models::MatchmakingData {
                 queue_id: Some(queue.to_string()),
             }),
         }

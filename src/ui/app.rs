@@ -1,11 +1,14 @@
 use iced::widget::operation;
 use iced::{Task, window};
+use platform::image_cache::{CacheUsage, ImageCache};
+use platform::secret_clipboard::copy_secret_text;
+use platform::updater::{UpdateCheckOutcome, check_for_update, download_and_prepare_update};
+use riot::launch::{check_riot_client_window_visible, start_chat_proxy, valorant_is_running};
 use std::path::Path;
 
 use crate::account::{AccountPenaltyStatus, AccountProfile, CompetitiveRank};
 use crate::account_loading::load_accounts;
 use crate::account_transfer::{export_account, import_account};
-use crate::launch::{check_riot_client_window_visible, start_chat_proxy, valorant_is_running};
 use crate::login::capture::{
     finish_account_capture, finish_verified_launcher_session_login, prepare_login_capture,
     start_current_account_capture,
@@ -17,9 +20,6 @@ use crate::login::requests::{RedirectTokens, parse_redirect_tokens};
 use crate::login::switch::{PreviousAccountSync, launch_account};
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::storage::{AccountRepository, StoredState};
-use platform::image_cache::{CacheUsage, ImageCache};
-use platform::secret_clipboard::copy_secret_text;
-use platform::updater::{UpdateCheckOutcome, check_for_update, download_and_prepare_update};
 
 use super::aim::{AimMessage, AimPhase, AimTrainerTab};
 use super::data::account_details::{
@@ -2610,7 +2610,7 @@ impl PrimeApp {
                 }
                 self.riot_client_checking = true;
                 Task::perform(
-                    async { crate::riot::local_client::riot_client_running() },
+                    async { riot::local_client::riot_client_running() },
                     Message::RiotClientChecked,
                 )
             }
@@ -4368,7 +4368,7 @@ async fn check_account_in_game(
     client_version: String,
 ) -> (AccountActivityCheck, bool) {
     let account_id = account.id;
-    let check = match crate::riot::client::RiotApi::shared() {
+    let check = match riot::client::RiotApi::shared() {
         Ok(api) => fetch_account_availability(&api, account, client_version).await,
         Err(_) => AccountActivityCheck {
             account_id,

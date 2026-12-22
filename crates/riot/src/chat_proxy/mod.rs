@@ -99,7 +99,7 @@ impl ChatProxy {
     }
 
     /// A proxy that listens on nothing, for tests.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn detached(status: PresenceStatus, connected: bool) -> Self {
         Self(Arc::new(Running {
             config_port: 0,

@@ -1,7 +1,10 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use crate::launch::{close_riot_client_processes, close_riot_processes, launch_riot_login_capture};
+use riot::client::RiotApi;
+use riot::launch::{close_riot_client_processes, close_riot_processes, launch_riot_login_capture};
+use riot::region::Shard;
+
 use crate::login::files::{
     CapturedLauncherSession, LauncherSessionError, capture_current_launcher_session,
     clear_existing_launcher_data_dirs, remove_launcher_session_backup,
@@ -11,8 +14,6 @@ use crate::login::requests;
 use crate::login::session::{reauth_launcher_backup, resolve_session_shard};
 use crate::login::switch::PreviousAccountSync;
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
-use crate::riot::client::RiotApi;
-use crate::riot::region::Shard;
 
 pub const LOGIN_CAPTURE_TIMEOUT: Duration = Duration::from_secs(600);
 pub const LOGIN_CAPTURE_POLL_INTERVAL: Duration = Duration::from_secs(2);

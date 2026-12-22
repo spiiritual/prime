@@ -1,6 +1,19 @@
 use std::path::PathBuf;
 
+use platform::image_cache::ImageCache;
 use platform::non_empty_string;
+use riot::client::{ApiCredentials, RiotApi};
+use riot::content::{
+    AccessoryCatalog, BundleCatalog, ContractCatalog, CurrencyCatalog, ResolvedAccessory,
+    ResolvedBundle, ResolvedContract, ResolvedContractReward, ResolvedCurrency, ResolvedSkin,
+    ResolvedWeapon, SkinCatalog, ValorantContentApi, WeaponCatalog,
+};
+use riot::models::{
+    AccessoryStoreOffer, BonusStoreOffer, ContractsResponse, GameContentResponse,
+    GameContentSeason, MmrSeasonInfo, PlayerContract, PlayerLoadoutResponse, PlayerMmrResponse,
+    PlayerPenaltiesResponse, StoreBundle, StoreOffer, StorefrontResponse, WalletResponse,
+};
+use riot::region::ValorantRegion;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
@@ -9,20 +22,7 @@ use crate::account::{
 };
 use crate::login::session::ApiIdentity;
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
-use crate::riot::client::{ApiCredentials, RiotApi};
-use crate::riot::content::{
-    AccessoryCatalog, BundleCatalog, ContractCatalog, CurrencyCatalog, ResolvedAccessory,
-    ResolvedBundle, ResolvedContract, ResolvedContractReward, ResolvedCurrency, ResolvedSkin,
-    ResolvedWeapon, SkinCatalog, ValorantContentApi, WeaponCatalog,
-};
-use crate::riot::models::{
-    AccessoryStoreOffer, BonusStoreOffer, ContractsResponse, GameContentResponse,
-    GameContentSeason, MmrSeasonInfo, PlayerContract, PlayerLoadoutResponse, PlayerMmrResponse,
-    PlayerPenaltiesResponse, StoreBundle, StoreOffer, StorefrontResponse, WalletResponse,
-};
-use crate::riot::region::ValorantRegion;
 use crate::storage::StoredState;
-use platform::image_cache::ImageCache;
 
 pub(super) mod account_details;
 pub(super) mod game_settings;

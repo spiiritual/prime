@@ -567,7 +567,7 @@ fn battle_pass_chapters(
 
 fn battle_pass_reward_display(
     reward: &ResolvedContractReward,
-    level: &crate::riot::content::ResolvedContractRewardLevel,
+    level: &riot::content::ResolvedContractRewardLevel,
     free: bool,
     skins: &SkinCatalog,
     accessories: &AccessoryCatalog,

@@ -18,7 +18,7 @@ fn live_snapshot(account_id: AccountId) -> LiveMatch {
         mode: Some("Competitive".to_string()),
         server: Some("Ashburn".to_string()),
         queue_id: Some("competitive".to_string()),
-        score: Ok(crate::riot::local_client::MatchScore { ally: 5, enemy: 2 }),
+        score: Ok(riot::local_client::MatchScore { ally: 5, enemy: 2 }),
         allies: Vec::new(),
         enemies: Vec::new(),
         weapons: shown_weapons(None),
@@ -356,7 +356,7 @@ fn the_live_match_indicator_shows_only_in_agent_select_or_a_match() {
         Some(("IN A MATCH", "Ascent · 5 – 2".to_string()))
     );
     app.live_match.as_mut().expect("match").score =
-        Err(crate::riot::local_client::ScoreUnavailable::NotFound);
+        Err(riot::local_client::ScoreUnavailable::NotFound);
     assert_eq!(
         app.live_match_indicator(),
         Some(("IN A MATCH", "Ascent".to_string()))

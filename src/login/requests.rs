@@ -2,16 +2,16 @@ use std::collections::HashMap;
 
 use reqwest::StatusCode;
 use reqwest::header::{ACCEPT, CONTENT_TYPE, USER_AGENT};
+use riot::auth::jwt_subject;
+use riot::client::{RiotApi, RiotApiError};
+use riot::endpoints::{ENTITLEMENTS_URL, PLAYER_INFO_URL, RIOT_GEO_URL};
+use riot::models::{EntitlementResponse, PlayerInfoResponse, RiotGeoResponse};
 use serde::Deserialize;
 use thiserror::Error;
 use time::OffsetDateTime;
 use url::Url;
 
 use crate::login::AuthSession;
-use crate::riot::auth::jwt_subject;
-use crate::riot::client::{RiotApi, RiotApiError};
-use crate::riot::endpoints::{ENTITLEMENTS_URL, PLAYER_INFO_URL, RIOT_GEO_URL};
-use crate::riot::models::{EntitlementResponse, PlayerInfoResponse, RiotGeoResponse};
 
 const RIOT_TOKEN_URL: &str = "https://auth.riotgames.com/token";
 const RIOT_CLIENT_USER_AGENT: &str =

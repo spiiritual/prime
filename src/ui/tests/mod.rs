@@ -2,6 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use riot::chat_proxy::{ChatProxy, PresenceStatus};
+use riot::region::{Shard, ValorantRegion};
 use tempfile::tempdir;
 
 use super::aim::{AimMessage, AimPhase};
@@ -43,8 +45,6 @@ use crate::login::session::ApiIdentity;
 use crate::login::session::tests::redirect_url_for_subject;
 use crate::login::switch::LaunchAccountResult;
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
-use crate::riot::chat_proxy::{ChatProxy, PresenceStatus};
-use crate::riot::region::{Shard, ValorantRegion};
 use crate::storage::{AccountRepository, StoredState};
 
 mod accounts;

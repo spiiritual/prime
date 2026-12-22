@@ -526,7 +526,7 @@ mod tests {
     use tempfile::tempdir;
 
     use crate::login::{AuthSession, LauncherSessionBackup};
-    use crate::riot::region::Shard;
+    use riot::region::Shard;
 
     use super::*;
 

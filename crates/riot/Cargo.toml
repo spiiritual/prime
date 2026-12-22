@@ -1,0 +1,33 @@
+[package]
+name = "riot"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+# Helpers for other crates' tests.
+test-support = []
+
+[dependencies]
+platform.workspace = true
+base64.workspace = true
+log.workspace = true
+native-tls.workspace = true
+reqwest.workspace = true
+schannel.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+tokio-native-tls.workspace = true
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

@@ -1,10 +1,11 @@
+use riot::client::{ApiCredentials, RiotApi};
+use riot::models::PlayerInfoResponse;
+use riot::region::{Shard, ValorantRegion};
+
 use crate::login::files::{persist_refreshed_refresh_token, read_backup_refresh_token};
 use crate::login::input::LoginInput;
 use crate::login::requests::{self, SignInError};
 use crate::login::{AuthSession, LauncherSessionBackup};
-use crate::riot::client::{ApiCredentials, RiotApi};
-use crate::riot::models::PlayerInfoResponse;
-use crate::riot::region::{Shard, ValorantRegion};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ApiIdentity {
@@ -56,7 +57,7 @@ pub async fn resolve_credentials(
 pub async fn resolve_session(api: &RiotApi, login: &LoginInput) -> Result<ResolvedSession, String> {
     let api_session = active_api_session(api, login).await?;
     let session = api_session.session;
-    let token_subject = crate::riot::auth::jwt_subject(&session.access_token);
+    let token_subject = riot::auth::jwt_subject(&session.access_token);
     let player_info_requested = needs_player_info(token_subject.is_some(), login.region, &session);
     let mut player_info = if player_info_requested {
         requests::player_info(api, &session.access_token).await.ok()
@@ -246,7 +247,7 @@ pub struct ApiSession {
 pub fn has_saved_login(login: &LoginInput) -> bool {
     login.session.as_ref().is_some_and(|session| {
         !session.is_expired()
-            && crate::riot::auth::jwt_subject(&session.access_token)
+            && riot::auth::jwt_subject(&session.access_token)
                 .is_none_or(|subject| login.check_puuid(&subject).is_ok())
     }) || login
         .launcher_session
@@ -262,7 +263,7 @@ pub async fn active_api_session(api: &RiotApi, login: &LoginInput) -> Result<Api
     // A stored token issued for another Riot account is skipped rather than used as this one.
     if let Some(session) = &login.session
         && !session.is_expired()
-        && crate::riot::auth::jwt_subject(&session.access_token)
+        && riot::auth::jwt_subject(&session.access_token)
             .is_none_or(|subject| login.check_puuid(&subject).is_ok())
     {
         return Ok(ApiSession {
@@ -423,7 +424,7 @@ pub(crate) mod tests {
         )
     }
 
-    fn player_info(puuid: &str) -> crate::riot::models::PlayerInfoResponse {
+    fn player_info(puuid: &str) -> riot::models::PlayerInfoResponse {
         serde_json::from_value(serde_json::json!({
             "country": "usa",
             "sub": puuid,
@@ -576,7 +577,7 @@ pub(crate) mod tests {
             session: Some(tokens.into_session()),
             ..Default::default()
         };
-        let api = crate::riot::client::RiotApi::new().expect("api");
+        let api = riot::client::RiotApi::new().expect("api");
 
         let result = super::active_api_session(&api, &account).await;
 

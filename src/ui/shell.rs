@@ -4,11 +4,11 @@ use iced::widget::{
     Column, Stack, column, container, image, opaque, rich_text, row, scrollable, space, span, stack,
 };
 use iced::{Color, ContentFit, Element, Length, Padding, Theme, alignment};
+use riot::chat_proxy::PresenceStatus;
 use std::path::PathBuf;
 
 use crate::account::AccountProfile;
 use crate::game_settings::{GameSettingsProfileMetadata, GameSettingsProfilePurpose};
-use crate::riot::chat_proxy::PresenceStatus;
 
 use super::components::{
     account_avatar, anchored_popover, anchored_popover_above, balances_unavailable,

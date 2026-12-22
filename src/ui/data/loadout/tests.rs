@@ -1,13 +1,12 @@
-use super::*;
-
-use crate::riot::content::{
+use riot::content::Flex;
+use riot::content::{
     AccessoryCatalog, ContractCatalog, ContractChapter, ContractContent, ContractLevel,
     ContractReward, Currency, CurrencyCatalog, PlayerCard, SkinCatalog, ValorantContract,
     WeaponCatalog,
 };
-use crate::riot::models::{ContractsResponse, GameContentResponse, PlayerLoadoutResponse};
+use riot::models::{ContractsResponse, GameContentResponse, PlayerLoadoutResponse};
 
-use crate::riot::content::Flex;
+use super::*;
 
 #[test]
 fn totem_rewards_resolve_to_flex_items() {
@@ -58,18 +57,18 @@ fn loadout_summary_resolves_skin_names() {
         "Incognito": false
     }))
     .expect("loadout");
-    let catalog = SkinCatalog::from_skins(vec![crate::riot::content::WeaponSkin {
+    let catalog = SkinCatalog::from_skins(vec![riot::content::WeaponSkin {
         uuid: "skin-a".to_string(),
         display_name: "Prime Vandal".to_string(),
         display_icon: None,
         content_tier_uuid: None,
         levels: vec![
-            crate::riot::content::WeaponSkinLevel {
+            riot::content::WeaponSkinLevel {
                 uuid: "base-level".to_string(),
                 display_name: "Prime Vandal".to_string(),
                 display_icon: None,
             },
-            crate::riot::content::WeaponSkinLevel {
+            riot::content::WeaponSkinLevel {
                 uuid: "level-a".to_string(),
                 display_name: "Prime Vandal Level 3".to_string(),
                 display_icon: None,
@@ -77,7 +76,7 @@ fn loadout_summary_resolves_skin_names() {
         ],
         chromas: vec![],
     }]);
-    let weapons = WeaponCatalog::from_weapons(vec![crate::riot::content::Weapon {
+    let weapons = WeaponCatalog::from_weapons(vec![riot::content::Weapon {
         uuid: "weapon".to_string(),
         display_name: "Vandal".to_string(),
         display_icon: None,
@@ -99,7 +98,7 @@ fn loadout_summary_resolves_skin_names() {
 
 #[test]
 fn a_weapons_own_default_skin_is_marked_default() {
-    let weapons = WeaponCatalog::from_weapons(vec![crate::riot::content::Weapon {
+    let weapons = WeaponCatalog::from_weapons(vec![riot::content::Weapon {
         uuid: "weapon".to_string(),
         display_name: "Vandal".to_string(),
         display_icon: None,
@@ -143,7 +142,7 @@ fn single_gun_loadout(skin_id: &str, level_id: &str, chroma_id: &str) -> PlayerL
 }
 
 fn weapon_catalog(name: &str) -> WeaponCatalog {
-    WeaponCatalog::from_weapons(vec![crate::riot::content::Weapon {
+    WeaponCatalog::from_weapons(vec![riot::content::Weapon {
         uuid: "weapon".to_string(),
         display_name: name.to_string(),
         display_icon: None,
@@ -153,16 +152,16 @@ fn weapon_catalog(name: &str) -> WeaponCatalog {
     }])
 }
 
-fn skin_level(uuid: &str, name: &str) -> crate::riot::content::WeaponSkinLevel {
-    crate::riot::content::WeaponSkinLevel {
+fn skin_level(uuid: &str, name: &str) -> riot::content::WeaponSkinLevel {
+    riot::content::WeaponSkinLevel {
         uuid: uuid.to_string(),
         display_name: name.to_string(),
         display_icon: None,
     }
 }
 
-fn skin_chroma(uuid: &str, name: &str) -> crate::riot::content::WeaponSkinChroma {
-    crate::riot::content::WeaponSkinChroma {
+fn skin_chroma(uuid: &str, name: &str) -> riot::content::WeaponSkinChroma {
+    riot::content::WeaponSkinChroma {
         uuid: uuid.to_string(),
         display_name: name.to_string(),
         display_icon: None,
@@ -172,7 +171,7 @@ fn skin_chroma(uuid: &str, name: &str) -> crate::riot::content::WeaponSkinChroma
 
 #[test]
 fn loadout_label_names_the_equipped_variant() {
-    let catalog = SkinCatalog::from_skins(vec![crate::riot::content::WeaponSkin {
+    let catalog = SkinCatalog::from_skins(vec![riot::content::WeaponSkin {
         uuid: "skin".to_string(),
         display_name: "Prime Vandal".to_string(),
         display_icon: None,
@@ -206,7 +205,7 @@ fn loadout_label_names_the_equipped_variant() {
 #[test]
 fn loadout_labels_of_single_level_skins_have_no_level() {
     let catalog = SkinCatalog::from_skins(vec![
-        crate::riot::content::WeaponSkin {
+        riot::content::WeaponSkin {
             uuid: "velocity".to_string(),
             display_name: "Velocity Shorty".to_string(),
             display_icon: None,
@@ -214,7 +213,7 @@ fn loadout_labels_of_single_level_skins_have_no_level() {
             levels: vec![skin_level("velocity-level", "Velocity Shorty")],
             chromas: vec![skin_chroma("velocity-chroma", "Velocity Shorty")],
         },
-        crate::riot::content::WeaponSkin {
+        riot::content::WeaponSkin {
             uuid: "standard".to_string(),
             display_name: "Standard Bandit".to_string(),
             display_icon: None,
@@ -283,31 +282,31 @@ fn loadout_summary_prefers_current_chroma_render() {
         "Incognito": false
     }))
     .expect("loadout");
-    let catalog = SkinCatalog::from_skins(vec![crate::riot::content::WeaponSkin {
+    let catalog = SkinCatalog::from_skins(vec![riot::content::WeaponSkin {
         uuid: "skin-a".to_string(),
         display_name: "Prime Vandal".to_string(),
         display_icon: Some("skin-icon".to_string()),
         content_tier_uuid: None,
         levels: vec![
-            crate::riot::content::WeaponSkinLevel {
+            riot::content::WeaponSkinLevel {
                 uuid: "base-level".to_string(),
                 display_name: "Prime Vandal".to_string(),
                 display_icon: None,
             },
-            crate::riot::content::WeaponSkinLevel {
+            riot::content::WeaponSkinLevel {
                 uuid: "level-a".to_string(),
                 display_name: "Prime Vandal Level 4".to_string(),
                 display_icon: None,
             },
         ],
-        chromas: vec![crate::riot::content::WeaponSkinChroma {
+        chromas: vec![riot::content::WeaponSkinChroma {
             uuid: "chroma-a".to_string(),
             display_name: "Prime Vandal Blue".to_string(),
             display_icon: Some("chroma-display-icon".to_string()),
             full_render: Some("chroma-render".to_string()),
         }],
     }]);
-    let weapons = WeaponCatalog::from_weapons(vec![crate::riot::content::Weapon {
+    let weapons = WeaponCatalog::from_weapons(vec![riot::content::Weapon {
         uuid: "weapon".to_string(),
         display_name: "Vandal".to_string(),
         display_icon: Some("weapon-icon".to_string()),

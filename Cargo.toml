@@ -8,6 +8,7 @@ publish = false
 
 [workspace.dependencies]
 platform = { path = "crates/platform" }
+riot = { path = "crates/riot" }
 base64 = "0.23.1"
 flate2 = "1.1.10"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
@@ -44,20 +45,18 @@ image-viewer-testing = []
 
 [dependencies]
 platform.workspace = true
+riot.workspace = true
 base64.workspace = true
 flate2.workspace = true
 image.workspace = true
 iced.workspace = true
 log.workspace = true
-native-tls.workspace = true
 reqwest.workspace = true
-schannel.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 time.workspace = true
 tokio.workspace = true
-tokio-native-tls.workspace = true
 tray-icon.workspace = true
 url.workspace = true
 uuid.workspace = true
@@ -65,7 +64,6 @@ velopack.workspace = true
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
-    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_LibraryLoader",
     "Win32_System_Threading",
     "Win32_UI_HiDpi",
@@ -76,8 +74,8 @@ windows-sys = { workspace = true, features = [
 
 [dev-dependencies]
 platform = { workspace = true, features = ["test-support"] }
+riot = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
-tokio = { workspace = true, features = ["test-util"] }
 
 # Iced and wgpu draw too slowly unoptimized for animations to look smooth, so dev builds
 # optimize dependencies; Prime's own code stays quick to rebuild and debug.

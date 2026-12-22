@@ -92,7 +92,7 @@ hide (`HideAccountLevel`) and the names of players in streamer mode (`Incognito`
 from the Riot Client running on this PC, signed in as any account; they're looked up right away and
 on each poll, and without the Riot Client they show as unavailable, with the reason on hover.
 
-Invisible status: every launch goes through a chat proxy (`src/riot/chat_proxy/`), the way Deceive
+Invisible status: every launch goes through a chat proxy (`crates/riot/src/chat_proxy/`), the way Deceive
 does, unless the Settings switch "Route chat through Prime" (on by default, `chat_proxy`) is off.
 While that switch is on, or a proxy still runs, Prime shows a sidebar control above the version
 label with the status friends see: Online, Mobile or Invisible, so it can be picked before a launch.
@@ -166,13 +166,13 @@ Off by default, so release builds leave it out.
 ## Code layout
 
 The workspace is being split into crates (`docs/superpowers/specs/2026-12-22-crates-design.md`). The
-root package `prime` is the app, and the others live in `crates/`. Only `platform` exists so far;
-the rest of the code is still in `prime`'s `src/`.
+root package `prime` is the app, and the others live in `crates/`. Only `platform` and `riot` exist
+so far; the rest of the code is still in `prime`'s `src/`.
 
 | Crate | Holds | May use | Exists |
 |---|---|---|---|
 | `platform` | Windows and file helpers, logs, updates, image cache | none of ours | yes |
-| `riot` | Riot's servers, Riot Client on this PC, chat proxy | `platform` | not yet |
+| `riot` | Riot's servers, Riot Client on this PC, chat proxy | `platform` | yes |
 | `aim` | the aim trainer game and raw mouse input | `platform` | not yet |
 | `login` | everything about logins, no UI | `riot`, `platform` | not yet |
 | `accounts` | account profiles, `accounts.json`, export and import, settings presets | `login`, `riot`, `aim`, `platform` | not yet |
@@ -191,13 +191,15 @@ turns on; until then `raw_mouse.rs`'s cursor and window calls and every request 
 Client's local API do nothing), `unknown_fields.rs` (`UnknownFields`) and `lib.rs`
 (`non_empty_string`).
 
-Within `prime`, dependencies run one way: `src/riot` and `src/launch.rs` → `src/login` → `src/ui/data` →
-`src/ui/app.rs` → views. `riot`, `launch.rs` and `login` use no iced, account profiles, storage or
-UI.
+`crates/riot/src/`: the Riot HTTP client (`client.rs`), endpoints, response models, the public
+content API (`content.rs`), JWT claims (`auth.rs`), regions and shards (`region.rs`), the local Riot
+Client's API (`local_client.rs`), `launch.rs` (Riot Client processes and windows, and starting the
+chat proxy) and the chat proxy for the invisible status (`chat_proxy/`). Its test certificates are
+in `crates/riot/tests/fixtures/`.
 
-- `src/riot/`: Riot HTTP client, endpoints, response models, the public content API (`content.rs`),
-  JWT claims (`auth.rs`), regions and shards (`region.rs`), the local Riot Client's API
-  (`local_client.rs`), and the chat proxy for the invisible status (`chat_proxy/`).
+Within `prime`, dependencies run one way: `src/login` → `src/ui/data` → `src/ui/app.rs` → views,
+all of them on top of the `riot` crate. `login` uses no iced, account profiles, storage or UI.
+
 - `src/login/`: signing in as a Riot account. `mod.rs` has `AccountId`, `AuthSession` and
   `LauncherSessionBackup`; `input.rs` `LoginInput`, what sign-in needs from an account
   (`AccountProfile::login_input`), and the PUUID check; `requests.rs` the sign-in requests and
@@ -211,8 +213,7 @@ UI.
   the subscription.
 - Views: `src/ui/screens/*` (one per tab), `src/ui/shell.rs` (header, status bar, dialogs) and
   `src/ui/components.rs` (shared widgets).
-- Outside the UI: `account.rs`, `account_loading.rs`, `storage.rs`, `launch.rs` (Riot Client
-  processes and windows, and starting the chat proxy), `account_transfer.rs`,
+- Outside the UI: `account.rs`, `account_loading.rs`, `storage.rs`, `account_transfer.rs`,
   `game_settings.rs`, `aim_trainer.rs` and `raw_mouse.rs`.
 
 Local data: `%APPDATA%\spiiritual\prime\config\` holds `accounts.json`, `launcher-backups\` and

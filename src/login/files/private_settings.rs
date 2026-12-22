@@ -1,4 +1,4 @@
-use crate::riot::auth::jwt_subject;
+use riot::auth::jwt_subject;
 
 const PSL_REFRESH_TOKEN_PATH: [&str; 4] = ["psl", "authorization", "riot-client", "refresh_token"];
 const PSL_ID_TOKEN_PATH: [&str; 4] = ["psl", "authorization", "riot-client", "id_token"];

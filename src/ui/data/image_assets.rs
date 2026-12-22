@@ -6,8 +6,7 @@ use std::time::{Duration, Instant};
 
 use iced::futures::future::{join4, try_join4};
 use iced::futures::stream::{self, StreamExt};
-
-use crate::riot::content::{ContentError, MatchCatalog, ResolvedMap, WeaponContent};
+use riot::content::{ContentError, MatchCatalog, ResolvedMap, WeaponContent};
 
 use super::loadout::{BattlePassRewardDisplay, LoadoutSummary, SkinDisplay};
 use super::shop::{AccessoryDisplay, BundleDisplay, BundleItem, BundleItemDisplay, StoreSummary};

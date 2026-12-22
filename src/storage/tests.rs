@@ -1,9 +1,9 @@
+use riot::region::Shard;
 use tempfile::tempdir;
 
 use crate::account::{
     AccountPenaltyDuration, AccountPenaltyStatus, AccountProfile, CompetitiveRank,
 };
-use crate::riot::region::Shard;
 
 use super::*;
 
@@ -161,20 +161,20 @@ fn presence_status_defaults_to_online_and_only_others_are_saved() {
     let mut state = StoredState::default();
     assert_eq!(
         state.presence_status,
-        crate::riot::chat_proxy::PresenceStatus::Online
+        riot::chat_proxy::PresenceStatus::Online
     );
 
     repo.save(&state).expect("save");
     let saved = fs::read_to_string(repo.path()).expect("read");
     assert!(!saved.contains("presence_status"), "{saved}");
 
-    state.presence_status = crate::riot::chat_proxy::PresenceStatus::Invisible;
+    state.presence_status = riot::chat_proxy::PresenceStatus::Invisible;
     repo.save(&state).expect("save");
     let saved = fs::read_to_string(repo.path()).expect("read");
     assert!(saved.contains("invisible"), "{saved}");
     assert_eq!(
         repo.load().expect("load").presence_status,
-        crate::riot::chat_proxy::PresenceStatus::Invisible
+        riot::chat_proxy::PresenceStatus::Invisible
     );
 }
 

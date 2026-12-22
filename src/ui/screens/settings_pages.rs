@@ -4,13 +4,13 @@ use std::path::Path;
 
 use iced::widget::{column, container, row, space, stack, toggler};
 use iced::{Color, Element, Length, Padding, alignment};
+use riot::chat_proxy::PresenceStatus;
 
 use super::settings::{
     ERROR_TEXT, LOGS_HELP, busy_label, channel_controls, clear_cache_style, experiment_controls,
     export_logs_button, hovered,
     live_match_weapon_controls, short_path, update_controls,
 };
-use crate::riot::chat_proxy::PresenceStatus;
 use crate::ui::components::card_style;
 use crate::ui::data::{format_bytes, typed_riot_client_path};
 use crate::ui::shell::{presence_label, presence_mark};

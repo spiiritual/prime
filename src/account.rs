@@ -1,11 +1,11 @@
 use platform::{UnknownFields, non_empty_string};
+use riot::region::{Shard, ValorantRegion};
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use thiserror::Error;
 use time::OffsetDateTime;
 
 use crate::login::input::{AccountSessionError, LoginInput, check_puuid};
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
-use crate::riot::region::{Shard, ValorantRegion};
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct CompetitiveRank {

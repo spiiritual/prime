@@ -224,7 +224,7 @@ pub(in crate::ui) fn penalty_status_from_response(
 
 fn penalty_display_name(
     response: &PlayerPenaltiesResponse,
-    penalty: &crate::riot::models::PlayerPenalty,
+    penalty: &riot::models::PlayerPenalty,
 ) -> Option<String> {
     let rating_name = response
         .infractions
@@ -239,7 +239,7 @@ fn penalty_display_name(
     rating_name
 }
 
-fn premier_penalty_display_name(penalty: &crate::riot::models::PlayerPenalty) -> String {
+fn premier_penalty_display_name(penalty: &riot::models::PlayerPenalty) -> String {
     let Some(effect) = penalty.premier_restriction_effect.as_ref() else {
         return "Premier Restriction".to_string();
     };
@@ -583,7 +583,7 @@ async fn fetch_resolved_account_activity(
 }
 
 pub(in crate::ui) fn account_activity_probe<T>(
-    result: &Result<Option<T>, crate::riot::client::RiotApiError>,
+    result: &Result<Option<T>, riot::client::RiotApiError>,
 ) -> AccountActivityProbe {
     match result {
         Ok(Some(_)) => AccountActivityProbe::Present,
@@ -715,7 +715,7 @@ mod tests {
     use super::*;
 
     use crate::account::{AccountPenalty, AccountPenaltyDuration, AccountPenaltyStatus};
-    use crate::riot::models::{PlayerMmrResponse, PlayerPenaltiesResponse};
+    use riot::models::{PlayerMmrResponse, PlayerPenaltiesResponse};
 
     #[test]
     fn account_activity_classification_uses_priority_order() {

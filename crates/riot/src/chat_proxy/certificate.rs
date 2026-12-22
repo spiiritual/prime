@@ -177,8 +177,8 @@ mod tests {
 
     // Throwaway self-signed certificates with an empty password, like Deceive's. Nothing trusts
     // them; they aren't secrets. The second expired in 2021.
-    const TEST_PFX: &[u8] = include_bytes!("../../../tests/fixtures/chat-proxy-test.pfx");
-    const EXPIRED_PFX: &[u8] = include_bytes!("../../../tests/fixtures/chat-proxy-expired.pfx");
+    const TEST_PFX: &[u8] = include_bytes!("../../tests/fixtures/chat-proxy-test.pfx");
+    const EXPIRED_PFX: &[u8] = include_bytes!("../../tests/fixtures/chat-proxy-expired.pfx");
 
     #[tokio::test]
     async fn an_in_date_cached_certificate_is_used_without_downloading() {

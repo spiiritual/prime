@@ -613,7 +613,7 @@ pub(in crate::ui) fn summed_bundle_item_price(
 fn summed_bundle_items(
     bundle: &StoreBundle,
     currencies: &CurrencyCatalog,
-    price_of: impl Fn(&crate::riot::models::BundleItem) -> i64,
+    price_of: impl Fn(&riot::models::BundleItem) -> i64,
 ) -> Option<OfferPrice> {
     let currency_id = bundle
         .currency_id
@@ -931,10 +931,10 @@ pub(in crate::ui) mod tests {
     use super::*;
     use std::time::Duration;
 
-    use crate::riot::content::{
+    use riot::content::{
         AccessoryCatalog, Buddy, BuddyLevel, BundleCatalog, CurrencyCatalog, SkinCatalog,
     };
-    use crate::riot::models::{StorefrontResponse, WalletResponse};
+    use riot::models::{StorefrontResponse, WalletResponse};
 
     #[test]
     fn countdowns_read_as_a_clock_with_days_in_front() {
@@ -1026,24 +1026,24 @@ pub(in crate::ui) mod tests {
         }))
         .expect("response");
 
-        let catalog = SkinCatalog::from_skins(vec![crate::riot::content::WeaponSkin {
+        let catalog = SkinCatalog::from_skins(vec![riot::content::WeaponSkin {
             uuid: "skin-a".to_string(),
             display_name: "Prime Vandal".to_string(),
             display_icon: None,
             content_tier_uuid: None,
-            levels: vec![crate::riot::content::WeaponSkinLevel {
+            levels: vec![riot::content::WeaponSkinLevel {
                 uuid: "a".to_string(),
                 display_name: "Prime Vandal Level 1".to_string(),
                 display_icon: None,
             }],
             chromas: vec![],
         }]);
-        let currencies = CurrencyCatalog::from_currencies(vec![crate::riot::content::Currency {
+        let currencies = CurrencyCatalog::from_currencies(vec![riot::content::Currency {
             uuid: "vp".to_string(),
             display_name: "VALORANT Points".to_string(),
             display_icon: None,
         }]);
-        let bundles = BundleCatalog::from_bundles(vec![crate::riot::content::Bundle {
+        let bundles = BundleCatalog::from_bundles(vec![riot::content::Bundle {
             uuid: "asset".to_string(),
             display_name: "Give Back Bundle".to_string(),
             display_icon: Some("bundle-icon".to_string()),
@@ -1352,7 +1352,7 @@ pub(in crate::ui) mod tests {
             }
         }))
         .expect("response");
-        let bundles = BundleCatalog::from_bundles(vec![crate::riot::content::Bundle {
+        let bundles = BundleCatalog::from_bundles(vec![riot::content::Bundle {
             uuid: "asset-a".to_string(),
             display_name: "Shared Test Bundle".to_string(),
             display_icon: None,

@@ -73,7 +73,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::account::AccountProfile;
     use crate::login::{AccountId, LauncherSessionBackup};
-    use crate::riot::region::Shard;
+    use riot::region::Shard;
 
     #[test]
     fn loading_accounts_removes_unreferenced_backup_slots() {

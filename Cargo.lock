@@ -3132,17 +3132,15 @@ dependencies = [
  "iced",
  "image",
  "log",
- "native-tls",
  "platform",
  "reqwest",
- "schannel",
+ "riot",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "time",
  "tokio",
- "tokio-native-tls",
  "tray-icon",
  "url",
  "uuid",
@@ -3477,6 +3475,26 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "riot"
+version = "0.3.4"
+dependencies = [
+ "base64 0.23.1",
+ "log",
+ "native-tls",
+ "platform",
+ "reqwest",
+ "schannel",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tokio-native-tls",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
