@@ -77,15 +77,16 @@ fn settings_profiles_open(app: &PrimeApp) -> bool {
 
 /// Import, Add current and Add account, beside the page title.
 pub(crate) fn header_actions(app: &PrimeApp) -> Element<'_, Message> {
-    let capture_idle = !app.launcher_capture_in_progress && !app.launch_in_progress();
-    let capturing = |kind| app.launcher_capture_kind == Some(kind);
+    let capture_idle = !app.login.launcher_capture_in_progress && !app.launch_in_progress();
+    let capturing = |kind| app.login.launcher_capture_kind == Some(kind);
 
     row![
         header_button(
             Icon::Download,
             "Import",
             None,
-            (!app.import_account_in_progress && capture_idle).then_some(Message::OpenImportAccount),
+            (!app.login.import_account_in_progress && capture_idle)
+                .then_some(Message::OpenImportAccount),
             false,
         ),
         header_button(
@@ -373,7 +374,7 @@ fn launch_button<'a>(app: &'a PrimeApp, account: &'a AccountProfile) -> Element<
     } else {
         None
     };
-    let blocked = app.launch_in_progress() || app.launcher_capture_in_progress;
+    let blocked = app.launch_in_progress() || app.login.launcher_capture_in_progress;
 
     if !account.has_launcher_session() {
         return button(
@@ -944,7 +945,7 @@ fn row_actions<'a>(
     is_selected: bool,
     is_menu_open: bool,
 ) -> Element<'a, Message> {
-    let capture_idle = !app.launcher_capture_in_progress && !app.launch_in_progress();
+    let capture_idle = !app.login.launcher_capture_in_progress && !app.launch_in_progress();
     // The selected account's own Capture login is the hero's.
     let primary = if !account.has_launcher_session() {
         (!is_selected).then_some((
@@ -998,7 +999,7 @@ fn row_actions<'a>(
 
 fn account_menu(app: &PrimeApp, account: &AccountProfile) -> Element<'static, Message> {
     let account_id = account.id;
-    let capture_idle = !app.launcher_capture_in_progress && !app.launch_in_progress();
+    let capture_idle = !app.login.launcher_capture_in_progress && !app.launch_in_progress();
 
     let mut menu = column![].spacing(1).width(Length::Fill);
     // Without a login, the row's own button is Capture login, so selecting lives here.
@@ -1109,8 +1110,8 @@ fn menu_divider() -> Element<'static, Message> {
 
 /// The page with no accounts yet: the three ways to add one.
 fn first_account(app: &PrimeApp) -> Element<'_, Message> {
-    let capture_idle = !app.launcher_capture_in_progress && !app.launch_in_progress();
-    let capturing_current = app.launcher_capture_kind == Some(LauncherCaptureKind::Current);
+    let capture_idle = !app.login.launcher_capture_in_progress && !app.launch_in_progress();
+    let capturing_current = app.login.launcher_capture_kind == Some(LauncherCaptureKind::Current);
 
     let intro = column![
         text("Add your first account")
@@ -1157,7 +1158,7 @@ fn first_account(app: &PrimeApp) -> Element<'_, Message> {
             "Paste an export from another prime install.",
             false,
             None,
-            (!app.import_account_in_progress && capture_idle)
+            (!app.login.import_account_in_progress && capture_idle)
                 .then_some(Message::OpenImportAccount),
         ),
     ]
@@ -1255,7 +1256,7 @@ fn first_account_option(
 }
 
 pub(crate) fn save_settings_on_add_checkbox(app: &PrimeApp) -> Element<'_, Message> {
-    checkbox(app.save_settings_on_add)
+    checkbox(app.login.save_settings_on_add)
         .label("Save this account's VALORANT settings as a preset")
         .on_toggle(Message::SaveSettingsOnAddToggled)
         .text_size(13)

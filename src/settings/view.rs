@@ -21,7 +21,7 @@ const CURRENT_PILL_BORDER: Color = iced::color!(0xFF4F5E, 0x55 as f32 / 255.0);
 pub(super) fn experiment_controls(app: &PrimeApp) -> Element<'_, Message> {
     EXPERIMENTS
         .iter()
-            .fold(column![].spacing(10), |controls, &(name, label)| {
+        .fold(column![].spacing(10), |controls, &(name, label)| {
             controls.push(
                 checkbox(app.experiment(name))
                     .label(label)

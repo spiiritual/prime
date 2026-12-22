@@ -81,10 +81,10 @@ fn test_app(repo_dir: &Path) -> PrimeApp {
     app.repo = AccountRepository::new(repo_dir.join("accounts.json"));
     app.state = StoredState::default();
     app.accounts_loaded = true;
-    app.pending_account = None;
-    app.show_add_account_prompt = false;
-    app.launcher_capture_in_progress = false;
-    app.launcher_capture_kind = None;
+    app.login.pending_account = None;
+    app.login.show_add_account_prompt = false;
+    app.login.launcher_capture_in_progress = false;
+    app.login.launcher_capture_kind = None;
     app.status = Status::default();
     app
 }
@@ -130,9 +130,9 @@ fn waiting_login_capture(
     target: crate::LoginCaptureTarget,
 ) -> iced::task::Handle {
     let (_, handle) = iced::Task::<Message>::none().abortable();
-    app.launcher_capture_in_progress = true;
-    app.launcher_capture_kind = Some(target.kind());
-    app.login_capture = Some(crate::LoginCapture {
+    app.login.launcher_capture_in_progress = true;
+    app.login.launcher_capture_kind = Some(target.kind());
+    app.login.login_capture = Some(crate::LoginCapture {
         wait: Some(handle.clone()),
         ..crate::LoginCapture::new(target)
     });
@@ -141,9 +141,9 @@ fn waiting_login_capture(
 
 /// Puts the app in a login capture that is still closing and reopening Riot Client.
 fn preparing_login_capture(app: &mut PrimeApp, target: crate::LoginCaptureTarget) {
-    app.launcher_capture_in_progress = true;
-    app.launcher_capture_kind = Some(target.kind());
-    app.login_capture = Some(crate::LoginCapture::new(target));
+    app.login.launcher_capture_in_progress = true;
+    app.login.launcher_capture_kind = Some(target.kind());
+    app.login.login_capture = Some(crate::LoginCapture::new(target));
 }
 
 fn empty_store_summary() -> StoreSummary {

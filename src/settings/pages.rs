@@ -8,8 +8,7 @@ use riot::chat_proxy::PresenceStatus;
 
 use super::view::{
     ERROR_TEXT, LOGS_HELP, busy_label, channel_controls, clear_cache_style, experiment_controls,
-    export_logs_button, hovered,
-    live_match_weapon_controls, short_path, update_controls,
+    export_logs_button, hovered, live_match_weapon_controls, short_path, update_controls,
 };
 use crate::app_data::{format_bytes, typed_riot_client_path};
 use crate::shell::{presence_label, presence_mark};
@@ -508,7 +507,7 @@ fn client_version_row(app: &PrimeApp) -> Element<'_, Message> {
 fn token_import_controls(app: &PrimeApp) -> Element<'_, Message> {
     let redirect = theme::text_input(
         "https://playvalorant.com/opt_in#access_token=…",
-        &app.redirect_input,
+        &app.login.redirect_input,
     )
     .font(theme::MONO_FONT)
     .line_height(theme::MONO_LINE_HEIGHT)
@@ -523,7 +522,7 @@ fn token_import_controls(app: &PrimeApp) -> Element<'_, Message> {
         ),
         None => "Select an account first; the token is imported into the selected one.".to_string(),
     };
-    let can_import = account.is_some() && !app.redirect_input.trim().is_empty();
+    let can_import = account.is_some() && !app.login.redirect_input.trim().is_empty();
 
     column![
         column![

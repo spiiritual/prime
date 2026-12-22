@@ -104,7 +104,7 @@ fn status_spinner_shows_only_beside_progress() {
     app.status = Status::progress("Loading shop");
     assert!(status_spinner_active(&app));
 
-    app.launcher_capture_in_progress = true;
+    app.login.launcher_capture_in_progress = true;
     app.status = Status::info("Sign in to Riot Client and tick Stay signed in");
     assert!(status_spinner_active(&app));
 
@@ -148,7 +148,7 @@ fn escape_closes_the_open_dialog() {
 
     let _ = app.update(Message::EscapePressed);
 
-    assert!(!app.show_import_account_prompt);
+    assert!(!app.login.show_import_account_prompt);
 }
 
 #[test]
@@ -261,11 +261,11 @@ fn escape_does_not_close_an_import_that_is_running() {
     let dir = tempdir().expect("temp dir");
     let mut app = test_app(dir.path());
     let _ = app.update(Message::OpenImportAccount);
-    app.import_account_in_progress = true;
+    app.login.import_account_in_progress = true;
 
     let _ = app.update(Message::EscapePressed);
 
-    assert!(app.show_import_account_prompt);
+    assert!(app.login.show_import_account_prompt);
 }
 
 #[test]
@@ -275,11 +275,11 @@ fn escape_cancels_a_login_capture_only_once_it_is_waiting() {
     let target = crate::LoginCaptureTarget::NewAccount(AccountId::new());
     preparing_login_capture(&mut app, target);
     let _ = app.update(Message::EscapePressed);
-    assert!(app.login_capture.is_some());
+    assert!(app.login.login_capture.is_some());
 
     waiting_login_capture(&mut app, target);
     let _ = app.update(Message::EscapePressed);
-    assert!(app.login_capture.is_none());
+    assert!(app.login.login_capture.is_none());
 }
 
 #[test]
@@ -321,7 +321,7 @@ fn a_dialog_that_opens_is_its_own_feedback_without_a_toast() {
     let (mut app, first, _) = two_account_app(dir.path());
 
     let _ = app.update(Message::AddAccount);
-    assert!(app.show_add_account_prompt);
+    assert!(app.login.show_add_account_prompt);
     assert!(!status_bar_visible(&app));
     let _ = app.update(Message::CancelAddAccountCapture);
 
@@ -329,6 +329,6 @@ fn a_dialog_that_opens_is_its_own_feedback_without_a_toast() {
     let _ = app.update(Message::AccountExportPrepared(Ok(
         crate::AccountExportOutput::new(first.id, "Main".to_string(), "payload".to_string()),
     )));
-    assert!(app.exported_account.is_some());
+    assert!(app.login.exported_account.is_some());
     assert!(!status_bar_visible(&app));
 }

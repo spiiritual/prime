@@ -96,7 +96,7 @@ fn app_with_puuid_account(dir: &Path, puuid: &str) -> PrimeApp {
 fn token_import_rejects_a_token_for_another_riot_account() {
     let dir = tempdir().expect("temp dir");
     let mut app = app_with_puuid_account(dir.path(), "puuid-a");
-    app.redirect_input = redirect_url_for_subject("puuid-b");
+    app.login.redirect_input = redirect_url_for_subject("puuid-b");
 
     let _ = app.update(Message::ImportRedirect);
 
@@ -114,7 +114,7 @@ fn token_import_rejects_a_token_for_another_riot_account() {
 fn token_import_rejects_a_token_whose_account_cannot_be_read() {
     let dir = tempdir().expect("temp dir");
     let mut app = app_with_puuid_account(dir.path(), "puuid-a");
-    app.redirect_input = "https://playvalorant.com/opt_in#access_token=opaque".to_string();
+    app.login.redirect_input = "https://playvalorant.com/opt_in#access_token=opaque".to_string();
 
     let _ = app.update(Message::ImportRedirect);
 
@@ -132,7 +132,7 @@ fn token_import_rejects_a_token_whose_account_cannot_be_read() {
 fn token_import_accepts_the_accounts_own_token() {
     let dir = tempdir().expect("temp dir");
     let mut app = app_with_puuid_account(dir.path(), "puuid-a");
-    app.redirect_input = redirect_url_for_subject("puuid-a");
+    app.login.redirect_input = redirect_url_for_subject("puuid-a");
 
     let _ = app.update(Message::ImportRedirect);
 

@@ -183,7 +183,7 @@ fn a_login_capture_does_not_start_while_an_update_downloads() {
 
     let _ = app.update(Message::AddAccount);
 
-    assert!(!app.show_add_account_prompt);
+    assert!(!app.login.show_add_account_prompt);
     assert!(app.status.text.contains("update"), "{}", app.status.text);
 }
 
@@ -191,11 +191,11 @@ fn a_login_capture_does_not_start_while_an_update_downloads() {
 fn an_import_does_not_start_while_an_update_downloads() {
     let dir = tempdir().expect("temp dir");
     let mut app = downloading_update_app(dir.path());
-    app.import_account_input = "export".to_string();
+    app.login.import_account_input = "export".to_string();
 
     let _ = app.update(Message::ConfirmImportAccount);
 
-    assert!(!app.import_account_in_progress);
+    assert!(!app.login.import_account_in_progress);
     assert!(app.status.text.contains("update"), "{}", app.status.text);
 }
 

@@ -145,7 +145,7 @@ fn confirming_without_a_draft_saves_no_settings() {
     let dir = tempdir().expect("temp dir");
     let (mut app, account_id) = settings_app(dir.path());
     app.state.select_account(account_id);
-    app.save_settings_on_add = true;
+    app.login.save_settings_on_add = true;
 
     let _ = app.update(Message::ConfirmCapturedAccount);
 

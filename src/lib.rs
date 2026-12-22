@@ -4,6 +4,7 @@ mod app;
 mod app_data;
 mod live_match;
 mod loadout;
+mod login;
 mod presets;
 mod settings;
 mod shell;
@@ -37,6 +38,7 @@ use accounts::details::{
 };
 use live_match::data::{LiveMatch, LiveMatchError, LiveMatchResult};
 use loadout::data::{LoadoutResult, LoadoutSummary};
+use login::LoginUi;
 use presets::data::{
     AppliedGameSettingsResult, RestoredGameSettingsResult, SavedGameSettingsResult,
 };
@@ -184,6 +186,7 @@ fn app_subscription(app: &PrimeApp) -> Subscription<Message> {
     }
 
     if app
+        .login
         .login_capture
         .as_ref()
         .is_some_and(|capture| capture.wait.is_some())
@@ -215,7 +218,7 @@ fn hidden_names_loading(app: &PrimeApp) -> bool {
 fn loading_indicator_active(app: &PrimeApp) -> bool {
     !app.profile_identity_refreshing.is_empty()
         || app.active_tab == Tab::LiveMatch && hidden_names_loading(app)
-        || app.launcher_capture_in_progress
+        || app.login.launcher_capture_in_progress
         || app.launch_preflight_account.is_some()
         || app.launching_account.is_some()
         || app.settings_saving_account.is_some()
@@ -319,14 +322,14 @@ impl Status {
 fn status_spinner_active(app: &PrimeApp) -> bool {
     app.status.kind == StatusKind::Progress
         || app.status.kind != StatusKind::Error
-            && (app.launching_account.is_some() || app.launcher_capture_in_progress)
+            && (app.launching_account.is_some() || app.login.launcher_capture_in_progress)
 }
 
 /// Errors stay on screen, and progress stays until its result replaces it; other updates show
 /// briefly so actions still get feedback without cluttering the window.
 fn status_bar_visible(app: &PrimeApp) -> bool {
     // The sign-in dialog shows its own progress; only warnings and errors show over it.
-    if app.login_capture.is_some()
+    if app.login.login_capture.is_some()
         && matches!(
             app.status.kind,
             StatusKind::Progress | StatusKind::Info | StatusKind::Success
@@ -336,7 +339,7 @@ fn status_bar_visible(app: &PrimeApp) -> bool {
     }
     status_visible_at(&app.status, app.status_changed_at, app.now)
         || (!app.status.text.trim().is_empty()
-            && (app.launching_account.is_some() || app.launcher_capture_in_progress))
+            && (app.launching_account.is_some() || app.login.launcher_capture_in_progress))
 }
 
 fn status_visible_at(
@@ -405,8 +408,8 @@ struct PrimeApp {
     tab_scroll_offsets: TabScrollOffsets,
     /// The Aim Trainer tab's fields and run.
     aim: AimTrainerTab,
-    new_display_name: String,
-    redirect_input: String,
+    /// Adding, re-capturing, importing and exporting accounts.
+    login: LoginUi,
     /// The Settings page shown.
     settings_page: SettingsPage,
     client_version_input: String,
@@ -415,17 +418,7 @@ struct PrimeApp {
     account_switcher_open: bool,
     status_menu_open: bool,
     open_account_menu: Option<AccountId>,
-    show_add_account_prompt: bool,
-    show_import_account_prompt: bool,
-    import_account_input: String,
-    import_account_in_progress: bool,
-    exported_account: Option<AccountExportOutput>,
     confirm_delete_account: Option<AccountId>,
-    confirm_recapture_account: Option<AccountId>,
-    /// Set while the add or re-capture prompt is open and VALORANT was found running, since
-    /// continuing closes the game.
-    capture_prompt_valorant_running: bool,
-    pending_account: Option<CapturedAccountDraft>,
     store_summary: Option<StoreSummary>,
     loadout_summary: Option<LoadoutSummary>,
     /// The Shop load whose reply is shown; replies to other requests only cache their session.
@@ -460,8 +453,6 @@ struct PrimeApp {
     /// When each account's entry in `account_availability` arrived, so Apply and Restore only
     /// trust recent results.
     account_availability_checked_at: HashMap<AccountId, iced::time::Instant>,
-    /// Whether a newly added account's VALORANT settings are saved as a settings profile.
-    save_settings_on_add: bool,
     settings_profiles: Vec<GameSettingsProfileMetadata>,
     /// Presets whose cards list all their settings.
     expanded_presets: HashSet<String>,
@@ -479,10 +470,6 @@ struct PrimeApp {
     settings_check: Option<PendingSettingsCheck>,
     confirm_settings_change: Option<PendingSettingsChange>,
     confirm_delete_settings_profile: Option<String>,
-    launcher_capture_in_progress: bool,
-    launcher_capture_kind: Option<LauncherCaptureKind>,
-    /// The running add or re-capture that reopened Riot Client for a sign-in.
-    login_capture: Option<LoginCapture>,
     launch_preflight_account: Option<AccountId>,
     unavailable_launch_warning: Option<UnavailableLaunchWarning>,
     launching_account: Option<AccountId>,

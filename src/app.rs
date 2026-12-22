@@ -30,6 +30,7 @@ use crate::aim_trainer::{AimMessage, AimPhase, AimTrainerTab};
 use crate::app_data::{cache_account_api_context, typed_riot_client_path};
 use crate::live_match::data::{LiveMatchError, fetch_live_match, pick_shown_weapon, shown_weapons};
 use crate::loadout::data::fetch_loadout;
+use crate::login::LoginUi;
 use crate::presets::data::{
     apply_game_settings_profile, delete_game_settings_profile, load_game_settings_profiles,
     rename_game_settings_profile, restore_original_game_settings, save_game_settings_profile,
@@ -73,8 +74,7 @@ impl PrimeApp {
                 active_loadout_tab: LoadoutTab::Skins,
                 tab_scroll_offsets: TabScrollOffsets::default(),
                 aim: AimTrainerTab::default(),
-                new_display_name: String::new(),
-                redirect_input: String::new(),
+                login: LoginUi::default(),
                 settings_page: SettingsPage::General,
                 client_version_input: String::new(),
                 riot_client_path_input: String::new(),
@@ -82,15 +82,7 @@ impl PrimeApp {
                 account_switcher_open: false,
                 status_menu_open: false,
                 open_account_menu: None,
-                show_add_account_prompt: false,
-                show_import_account_prompt: false,
-                import_account_input: String::new(),
-                import_account_in_progress: false,
-                exported_account: None,
                 confirm_delete_account: None,
-                confirm_recapture_account: None,
-                capture_prompt_valorant_running: false,
-                pending_account: None,
                 store_summary: None,
                 loadout_summary: None,
                 store_request: None,
@@ -112,7 +104,6 @@ impl PrimeApp {
                 account_availability_loading: false,
                 account_availability_loaded_at: None,
                 account_availability_checked_at: Default::default(),
-                save_settings_on_add: false,
                 settings_profiles: Vec::new(),
                 expanded_presets: std::collections::HashSet::new(),
                 open_preset_menu: None,
@@ -124,9 +115,6 @@ impl PrimeApp {
                 settings_check: None,
                 confirm_settings_change: None,
                 confirm_delete_settings_profile: None,
-                launcher_capture_in_progress: false,
-                launcher_capture_kind: None,
-                login_capture: None,
                 launch_preflight_account: None,
                 unavailable_launch_warning: None,
                 launching_account: None,
@@ -189,9 +177,9 @@ impl PrimeApp {
             _ => return,
         };
         let target = LoginCaptureTarget::NewAccount(AccountId::new());
-        self.launcher_capture_in_progress = true;
-        self.launcher_capture_kind = Some(target.kind());
-        self.login_capture = Some(LoginCapture {
+        self.login.launcher_capture_in_progress = true;
+        self.login.launcher_capture_kind = Some(target.kind());
+        self.login.login_capture = Some(LoginCapture {
             wait,
             ..LoginCapture::new(target)
         });
@@ -228,13 +216,19 @@ impl PrimeApp {
         use crate::Dialog;
         [
             (self.confirm_quit.is_some(), Dialog::Quit),
-            (self.show_add_account_prompt, Dialog::AddAccount),
-            (self.login_capture.is_some(), Dialog::LoginCapture),
-            (self.pending_account.is_some(), Dialog::CapturedAccount),
-            (self.show_import_account_prompt, Dialog::ImportAccount),
-            (self.exported_account.is_some(), Dialog::ExportAccount),
+            (self.login.show_add_account_prompt, Dialog::AddAccount),
+            (self.login.login_capture.is_some(), Dialog::LoginCapture),
+            (
+                self.login.pending_account.is_some(),
+                Dialog::CapturedAccount,
+            ),
+            (self.login.show_import_account_prompt, Dialog::ImportAccount),
+            (self.login.exported_account.is_some(), Dialog::ExportAccount),
             (self.confirm_delete_account.is_some(), Dialog::DeleteAccount),
-            (self.confirm_recapture_account.is_some(), Dialog::Recapture),
+            (
+                self.login.confirm_recapture_account.is_some(),
+                Dialog::Recapture,
+            ),
             (
                 self.confirm_settings_change.is_some(),
                 Dialog::SettingsChange,
@@ -282,22 +276,22 @@ impl PrimeApp {
             Message::CloseImageViewer
         } else if self.confirm_quit.is_some() {
             Message::CancelQuit
-        } else if self.show_add_account_prompt {
+        } else if self.login.show_add_account_prompt {
             Message::CancelAddAccountCapture
-        } else if let Some(capture) = &self.login_capture {
+        } else if let Some(capture) = &self.login.login_capture {
             // Like the dialog's Cancel, only once Riot Client is open and waiting for a sign-in.
             capture.wait.as_ref()?;
             Message::CancelLoginCapture
-        } else if self.pending_account.is_some() {
+        } else if self.login.pending_account.is_some() {
             // Cancelling throws the captured login away, so it takes the button, not a stray key.
             return None;
-        } else if self.show_import_account_prompt {
+        } else if self.login.show_import_account_prompt {
             Message::CancelImportAccount
-        } else if self.exported_account.is_some() {
+        } else if self.login.exported_account.is_some() {
             Message::CloseAccountExport
         } else if self.confirm_delete_account.is_some() {
             Message::CancelDeleteAccount
-        } else if self.confirm_recapture_account.is_some() {
+        } else if self.login.confirm_recapture_account.is_some() {
             Message::CancelLauncherSessionLogin
         } else if self.confirm_settings_change.is_some() {
             Message::CancelSettingsChange
@@ -498,11 +492,11 @@ impl PrimeApp {
                 Task::batch([self.save_task(), self.load_account_tab(id)])
             }
             Message::NewDisplayNameChanged(value) => {
-                self.new_display_name = value;
+                self.login.new_display_name = value;
                 Task::none()
             }
             Message::SaveSettingsOnAddToggled(save) => {
-                self.save_settings_on_add = save;
+                self.login.save_settings_on_add = save;
                 Task::none()
             }
             Message::AddAccount => {
@@ -511,7 +505,7 @@ impl PrimeApp {
                 }
 
                 self.close_account_surfaces();
-                self.show_add_account_prompt = true;
+                self.login.show_add_account_prompt = true;
 
                 check_capture_prompt_game_task()
             }
@@ -524,14 +518,14 @@ impl PrimeApp {
                 let backup_root = self.repo.launcher_backups_dir();
                 let discarded = self.discard_pending_account();
                 self.close_account_surfaces();
-                self.new_display_name.clear();
+                self.login.new_display_name.clear();
                 self.set_status(Status::progress(if discarded {
                     "Discarded the unsaved captured account; capturing the Riot account currently signed in"
                 } else {
                     "Capturing the Riot account currently signed in"
                 }));
-                self.launcher_capture_in_progress = true;
-                self.launcher_capture_kind = Some(crate::LauncherCaptureKind::Current);
+                self.login.launcher_capture_in_progress = true;
+                self.login.launcher_capture_kind = Some(crate::LauncherCaptureKind::Current);
 
                 Task::perform(
                     async move { start_current_account_capture(account_id, backup_root).await },
@@ -549,7 +543,7 @@ impl PrimeApp {
                     self.set_status(Status::warning("Discarded the unsaved captured account"));
                 }
                 self.close_account_surfaces();
-                self.new_display_name.clear();
+                self.login.new_display_name.clear();
                 self.start_login_capture(LoginCaptureTarget::NewAccount(AccountId::new()))
             }
             Message::LoginCapturePrepared { target, result } => {
@@ -557,13 +551,14 @@ impl PrimeApp {
             }
             Message::CancelLoginCapture => self.cancel_login_capture(),
             Message::CapturePromptGameChecked(valorant_running) => {
-                self.capture_prompt_valorant_running = valorant_running
-                    && (self.show_add_account_prompt || self.confirm_recapture_account.is_some());
+                self.login.capture_prompt_valorant_running = valorant_running
+                    && (self.login.show_add_account_prompt
+                        || self.login.confirm_recapture_account.is_some());
                 Task::none()
             }
             Message::CancelAddAccountCapture => {
-                self.show_add_account_prompt = false;
-                self.capture_prompt_valorant_running = false;
+                self.login.show_add_account_prompt = false;
+                self.login.capture_prompt_valorant_running = false;
                 Task::none()
             }
             Message::AccountCaptureFinished(result) => {
@@ -574,13 +569,13 @@ impl PrimeApp {
 
                 match result {
                     Ok(draft) => {
-                        self.new_display_name = draft
+                        self.login.new_display_name = draft
                             .game_name
                             .clone()
                             .unwrap_or_else(|| "New account".to_string());
                         // The confirm dialog opens, so the capture's progress toast ends.
                         self.clear_progress_status();
-                        self.pending_account = Some(draft);
+                        self.login.pending_account = Some(draft);
                         Task::batch([
                             self.show_accounts_tab_top(),
                             alert_and_focus_latest_window(),
@@ -593,8 +588,8 @@ impl PrimeApp {
                 }
             }
             Message::CurrentAccountCaptureFinished(result) => {
-                self.launcher_capture_in_progress = false;
-                self.launcher_capture_kind = None;
+                self.login.launcher_capture_in_progress = false;
+                self.login.launcher_capture_kind = None;
 
                 match result {
                     Ok(draft) => {
@@ -615,12 +610,12 @@ impl PrimeApp {
                             ]);
                         }
 
-                        self.new_display_name = draft
+                        self.login.new_display_name = draft
                             .game_name
                             .clone()
                             .unwrap_or_else(|| "New account".to_string());
                         self.clear_progress_status();
-                        self.pending_account = Some(draft);
+                        self.login.pending_account = Some(draft);
                         Task::batch([
                             self.show_accounts_tab_top(),
                             alert_and_focus_latest_window(),
@@ -636,7 +631,7 @@ impl PrimeApp {
             }
             Message::ConfirmCapturedAccount => self.confirm_captured_account(),
             Message::CancelCapturedAccount => {
-                let Some(draft) = self.pending_account.as_ref() else {
+                let Some(draft) = self.login.pending_account.as_ref() else {
                     self.set_status(Status::error(
                         "No captured account is waiting to be discarded",
                     ));
@@ -653,9 +648,9 @@ impl PrimeApp {
                     return Task::none();
                 }
 
-                self.pending_account = None;
+                self.login.pending_account = None;
                 self.close_account_surfaces();
-                self.new_display_name.clear();
+                self.login.new_display_name.clear();
                 Task::none()
             }
             Message::ToggleAccountMenu(id) => {
@@ -714,7 +709,7 @@ impl PrimeApp {
                     Ok(export) => {
                         // The export dialog is the result.
                         self.clear_progress_status();
-                        self.exported_account = Some(export);
+                        self.login.exported_account = Some(export);
                     }
                     Err(error) => {
                         self.set_status(Status::error(format!(
@@ -726,7 +721,7 @@ impl PrimeApp {
                 Task::none()
             }
             Message::CopyAccountExport => {
-                let Some(export) = &self.exported_account else {
+                let Some(export) = &self.login.exported_account else {
                     self.set_status(Status::error(
                         "Could not export account: no export is ready",
                     ));
@@ -755,49 +750,49 @@ impl PrimeApp {
                 Task::none()
             }
             Message::CloseAccountExport => {
-                self.exported_account = None;
+                self.login.exported_account = None;
                 Task::none()
             }
             Message::OpenImportAccount => {
                 self.close_account_surfaces();
-                self.show_import_account_prompt = true;
+                self.login.show_import_account_prompt = true;
                 Task::none()
             }
             Message::ImportAccountInputChanged(value) => {
-                if self.import_account_in_progress {
+                if self.login.import_account_in_progress {
                     return Task::none();
                 }
 
-                self.import_account_input = value;
+                self.login.import_account_input = value;
                 Task::none()
             }
             Message::CancelImportAccount => {
-                if self.import_account_in_progress {
+                if self.login.import_account_in_progress {
                     self.set_status(Status::progress("Importing account"));
                     return Task::none();
                 }
 
-                self.show_import_account_prompt = false;
-                self.import_account_input.clear();
+                self.login.show_import_account_prompt = false;
+                self.login.import_account_input.clear();
                 Task::none()
             }
             Message::ConfirmImportAccount => {
-                if self.import_account_in_progress || self.update_blocks_new_work() {
+                if self.login.import_account_in_progress || self.update_blocks_new_work() {
                     return Task::none();
                 }
 
-                if self.import_account_input.trim().is_empty() {
+                if self.login.import_account_input.trim().is_empty() {
                     self.set_status(Status::error(
                         "Could not import account: paste an account export first",
                     ));
                     return Task::none();
                 }
 
-                let input = self.import_account_input.clone();
+                let input = self.login.import_account_input.clone();
                 let backup_root = self.repo.launcher_backups_dir();
                 let existing_accounts = self.state.accounts.clone();
 
-                self.import_account_in_progress = true;
+                self.login.import_account_in_progress = true;
                 self.set_status(Status::progress("Importing account"));
 
                 Task::perform(
@@ -809,7 +804,7 @@ impl PrimeApp {
                 )
             }
             Message::AccountImported(result) => {
-                self.import_account_in_progress = false;
+                self.login.import_account_in_progress = false;
 
                 match result {
                     Ok(imported) => {
@@ -836,8 +831,8 @@ impl PrimeApp {
                         self.state.push_account(imported.account);
                         self.account_availability.remove(&account_id);
                         self.state.select_account(account_id);
-                        self.show_import_account_prompt = false;
-                        self.import_account_input.clear();
+                        self.login.show_import_account_prompt = false;
+                        self.login.import_account_input.clear();
                         self.clear_selected_account_views();
                         self.set_status(Status::success(format!("Imported {summary}{id_note}")));
                         return Task::batch([self.save_task(), self.load_account_tab(account_id)]);
@@ -897,11 +892,12 @@ impl PrimeApp {
                 self.account_switcher_open = false;
                 self.open_account_menu = None;
                 if self
+                    .login
                     .exported_account
                     .as_ref()
                     .is_some_and(|export| export.account_id == id)
                 {
-                    self.exported_account = None;
+                    self.login.exported_account = None;
                 }
                 self.confirm_delete_account = None;
 
@@ -913,7 +909,7 @@ impl PrimeApp {
                 self.save_task()
             }
             Message::RedirectChanged(value) => {
-                self.redirect_input = value;
+                self.login.redirect_input = value;
                 Task::none()
             }
             Message::ClientVersionChanged(value) => {
@@ -983,7 +979,7 @@ impl PrimeApp {
                     return Task::none();
                 };
 
-                match parse_redirect_tokens(&self.redirect_input)
+                match parse_redirect_tokens(&self.login.redirect_input)
                     .map_err(|error| error.to_string())
                     .and_then(|tokens| redirect_session_for_account(account, tokens))
                 {
@@ -991,7 +987,7 @@ impl PrimeApp {
                         let account_id = account.id;
                         let summary = account.summary();
                         account.session = Some(session);
-                        self.redirect_input.clear();
+                        self.login.redirect_input.clear();
                         self.set_status(Status::success(format!(
                             "Imported Riot redirect token for {summary}"
                         )));
@@ -1018,7 +1014,7 @@ impl PrimeApp {
                     .iter()
                     .any(|account| account.id == account_id)
                 {
-                    self.confirm_recapture_account = Some(account_id);
+                    self.login.confirm_recapture_account = Some(account_id);
                     check_capture_prompt_game_task()
                 } else {
                     self.set_status(Status::error("Account profile no longer exists"));
@@ -1026,13 +1022,13 @@ impl PrimeApp {
                 }
             }
             Message::CancelLauncherSessionLogin => {
-                self.confirm_recapture_account = None;
-                self.capture_prompt_valorant_running = false;
+                self.login.confirm_recapture_account = None;
+                self.login.capture_prompt_valorant_running = false;
                 Task::none()
             }
             Message::StartLauncherSessionLogin(account_id) => {
-                self.confirm_recapture_account = None;
-                self.capture_prompt_valorant_running = false;
+                self.login.confirm_recapture_account = None;
+                self.login.capture_prompt_valorant_running = false;
 
                 if self.login_capture_blocked() {
                     return Task::none();
@@ -2389,7 +2385,7 @@ impl PrimeApp {
                     return Task::none();
                 }
 
-                if self.launcher_capture_in_progress {
+                if self.login.launcher_capture_in_progress {
                     self.set_status(Status::error(
                         "Wait for the login capture to finish before launching VALORANT",
                     ));
@@ -2512,7 +2508,7 @@ impl PrimeApp {
                     return Task::none();
                 }
 
-                if self.launcher_capture_in_progress {
+                if self.login.launcher_capture_in_progress {
                     self.set_status(Status::error(
                         "Wait for the login capture to finish before launching VALORANT",
                     ));
@@ -2621,6 +2617,7 @@ impl PrimeApp {
             }
             Message::LoginCaptureSignInTick => {
                 if self
+                    .login
                     .login_capture
                     .as_ref()
                     .is_none_or(|capture| capture.wait.is_none())
@@ -2633,7 +2630,7 @@ impl PrimeApp {
                 )
             }
             Message::LoginCaptureSignInChecked(signed_in) => {
-                if let Some(capture) = &mut self.login_capture {
+                if let Some(capture) = &mut self.login.login_capture {
                     capture.signed_in_checks = if signed_in {
                         capture.signed_in_checks.saturating_add(1)
                     } else {
@@ -3076,17 +3073,17 @@ impl PrimeApp {
     fn close_account_action_surfaces(&mut self) {
         self.open_account_menu = None;
         self.open_preset_menu = None;
-        self.show_add_account_prompt = false;
-        self.show_import_account_prompt = false;
+        self.login.show_add_account_prompt = false;
+        self.login.show_import_account_prompt = false;
         // The pasted export holds the account's login, so it isn't kept once the prompt closes.
-        self.import_account_input.clear();
-        self.exported_account = None;
+        self.login.import_account_input.clear();
+        self.login.exported_account = None;
         self.confirm_delete_account = None;
-        self.confirm_recapture_account = None;
+        self.login.confirm_recapture_account = None;
         self.settings_check = None;
         self.confirm_settings_change = None;
         self.confirm_delete_settings_profile = None;
-        self.capture_prompt_valorant_running = false;
+        self.login.capture_prompt_valorant_running = false;
     }
 
     /// Whether a preset is being saved, a preset applied or original settings restored, or the
@@ -3829,7 +3826,7 @@ impl PrimeApp {
     }
 
     fn confirm_captured_account(&mut self) -> Task<Message> {
-        let Some(draft) = self.pending_account.clone() else {
+        let Some(draft) = self.login.pending_account.clone() else {
             self.set_status(Status::error("No captured account is waiting to be saved"));
             return Task::none();
         };
@@ -3849,7 +3846,7 @@ impl PrimeApp {
             return self.update_existing_captured_account(existing_id, draft);
         }
 
-        match AccountProfile::new(self.new_display_name.clone(), draft.shard) {
+        match AccountProfile::new(self.login.new_display_name.clone(), draft.shard) {
             Ok(mut account) => {
                 account.id = draft.account_id;
                 account.session = draft.session;
@@ -3875,12 +3872,12 @@ impl PrimeApp {
                 self.account_availability.remove(&draft.account_id);
                 self.state.select_account(draft.account_id);
                 self.clear_selected_account_views();
-                self.pending_account = None;
-                self.new_display_name.clear();
+                self.login.pending_account = None;
+                self.login.new_display_name.clear();
                 let saved =
                     Task::batch([self.save_task(), self.load_account_tab(draft.account_id)]);
                 // Only a new account; a duplicate updates the existing one and adds nothing.
-                if self.save_settings_on_add {
+                if self.login.save_settings_on_add {
                     return Task::batch([
                         saved,
                         self.save_added_account_settings(draft.account_id, &added),
@@ -3976,8 +3973,8 @@ impl PrimeApp {
         let summary = account.summary();
         self.account_availability.remove(&account_id);
         self.state.select_account(account_id);
-        self.pending_account = None;
-        self.new_display_name.clear();
+        self.login.pending_account = None;
+        self.login.new_display_name.clear();
         self.clear_selected_account_views();
         self.set_status(Status::error(format!(
             "Duplicate account: Prime did not add a new profile because this Riot account is already in Prime; updated and selected {summary}"
@@ -4011,7 +4008,7 @@ impl PrimeApp {
     /// Launch and login capture progress stays in the status bar while it runs, so background
     /// results don't replace it.
     fn progress_pinned(&self) -> bool {
-        self.launch_in_progress() || self.launcher_capture_in_progress
+        self.launch_in_progress() || self.login.launcher_capture_in_progress
     }
 
     /// Login capture and launching both rewrite Riot Client's live login data, so only one may run.
@@ -4021,7 +4018,7 @@ impl PrimeApp {
             return true;
         }
 
-        if self.launcher_capture_in_progress {
+        if self.login.launcher_capture_in_progress {
             self.set_status(Status::error(
                 "Launcher login capture is already in progress",
             ));
@@ -4042,13 +4039,13 @@ impl PrimeApp {
     pub(super) fn work_blocking_update(&self) -> Option<&'static str> {
         if self.launch_in_progress() {
             Some("VALORANT to finish launching")
-        } else if self.launcher_capture_in_progress {
+        } else if self.login.launcher_capture_in_progress {
             Some("the login capture to finish")
         } else if self.settings_saving_account.is_some() {
             Some("the settings profile to finish saving")
         } else if self.settings_applying_account.is_some() {
             Some("the settings profile to finish applying")
-        } else if self.import_account_in_progress {
+        } else if self.login.import_account_in_progress {
             Some("the account import to finish")
         } else {
             None
@@ -4089,9 +4086,9 @@ impl PrimeApp {
     fn start_login_capture(&mut self, target: LoginCaptureTarget) -> Task<Message> {
         let riot_client_path = self.state.riot_client_path.clone();
         let saved_sessions = self.saved_launcher_sessions();
-        self.launcher_capture_in_progress = true;
-        self.launcher_capture_kind = Some(target.kind());
-        self.login_capture = Some(LoginCapture::new(target));
+        self.login.launcher_capture_in_progress = true;
+        self.login.launcher_capture_kind = Some(target.kind());
+        self.login.login_capture = Some(LoginCapture::new(target));
 
         Task::perform(
             prepare_login_capture(riot_client_path, saved_sessions),
@@ -4111,7 +4108,13 @@ impl PrimeApp {
             _ => Task::none(),
         };
 
-        if self.login_capture.as_ref().map(|capture| capture.target) != Some(target) {
+        if self
+            .login
+            .login_capture
+            .as_ref()
+            .map(|capture| capture.target)
+            != Some(target)
+        {
             return save;
         }
 
@@ -4153,7 +4156,7 @@ impl PrimeApp {
         }
         .abortable();
 
-        if let Some(capture) = &mut self.login_capture {
+        if let Some(capture) = &mut self.login.login_capture {
             capture.wait = Some(handle);
         }
 
@@ -4164,13 +4167,14 @@ impl PrimeApp {
         // Until the wait starts, Riot Client is still being closed and reopened, and cancelling
         // would race that work.
         let Some(handle) = self
+            .login
             .login_capture
             .as_ref()
             .and_then(|capture| capture.wait.clone())
         else {
             return Task::none();
         };
-        let Some(capture) = self.login_capture.take() else {
+        let Some(capture) = self.login.login_capture.take() else {
             return Task::none();
         };
 
@@ -4195,6 +4199,7 @@ impl PrimeApp {
     /// from a capture that was cancelled, removing any login it copied.
     fn finish_login_capture(&mut self, slot: Option<AccountId>) -> bool {
         let current_slot = self
+            .login
             .login_capture
             .as_ref()
             .map(|capture| capture.target.slot_id());
@@ -4211,15 +4216,15 @@ impl PrimeApp {
     }
 
     fn end_login_capture(&mut self) {
-        self.launcher_capture_in_progress = false;
-        self.launcher_capture_kind = None;
-        self.login_capture = None;
+        self.login.launcher_capture_in_progress = false;
+        self.login.launcher_capture_kind = None;
+        self.login.login_capture = None;
     }
 
     /// Drops an unsaved captured account and its backup folder, which holds a live login.
     /// Returns whether there was one.
     fn discard_pending_account(&mut self) -> bool {
-        let Some(draft) = self.pending_account.take() else {
+        let Some(draft) = self.login.pending_account.take() else {
             return false;
         };
 

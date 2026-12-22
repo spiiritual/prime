@@ -771,7 +771,7 @@ fn load_error(app: &PrimeApp) -> Element<'_, Message> {
             button(text("Re-capture login").size(13).font(theme::SEMIBOLD_FONT))
                 .padding([9, 16])
                 .on_press_maybe(
-                    (!app.launcher_capture_in_progress && !app.launch_in_progress())
+                    (!app.login.launcher_capture_in_progress && !app.launch_in_progress())
                         .then_some(Message::RequestLauncherSessionLogin(account.id)),
                 )
                 .into(),

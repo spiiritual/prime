@@ -31,9 +31,9 @@ fn cancelling_a_login_capture_stops_waiting_and_removes_its_slot() {
     let _ = app.update(Message::CancelLoginCapture);
 
     assert!(handle.is_aborted());
-    assert!(!app.launcher_capture_in_progress);
-    assert_eq!(app.launcher_capture_kind, None);
-    assert!(app.login_capture.is_none());
+    assert!(!app.login.launcher_capture_in_progress);
+    assert_eq!(app.login.launcher_capture_kind, None);
+    assert!(app.login.login_capture.is_none());
     assert!(!slot.exists());
     assert!(
         app.status.text.starts_with("Canceled login capture"),
@@ -53,8 +53,8 @@ fn a_capture_cannot_be_cancelled_while_riot_client_reopens() {
 
     let _ = app.update(Message::CancelLoginCapture);
 
-    assert!(app.launcher_capture_in_progress);
-    assert!(app.login_capture.is_some());
+    assert!(app.login.launcher_capture_in_progress);
+    assert!(app.login.login_capture.is_some());
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn a_capture_result_after_cancelling_is_discarded() {
 
     let _ = app.update(Message::AccountCaptureFinished(Ok(draft)));
 
-    assert_eq!(app.pending_account, None);
+    assert_eq!(app.login.pending_account, None);
     assert!(!slot.exists());
 }
 
@@ -101,7 +101,8 @@ fn a_capture_saves_the_signed_in_accounts_login_before_waiting() {
         Some(&refreshed)
     );
     assert!(
-        app.login_capture
+        app.login
+            .login_capture
             .as_ref()
             .is_some_and(|capture| capture.wait.is_some())
     );
@@ -120,7 +121,7 @@ fn a_capture_warns_when_the_signed_in_login_could_not_be_saved() {
         result: Ok(Err("disk full".to_string())),
     });
 
-    assert!(app.launcher_capture_in_progress);
+    assert!(app.login.launcher_capture_in_progress);
     assert!(app.status.text.contains("disk full"), "{}", app.status.text);
     assert!(
         (app.status.kind == StatusKind::Error),
@@ -141,9 +142,9 @@ fn a_capture_that_cannot_open_riot_client_ends_with_the_error() {
         result: Err("Riot Client was not found".to_string()),
     });
 
-    assert!(!app.launcher_capture_in_progress);
-    assert_eq!(app.launcher_capture_kind, None);
-    assert!(app.login_capture.is_none());
+    assert!(!app.login.launcher_capture_in_progress);
+    assert_eq!(app.login.launcher_capture_kind, None);
+    assert!(app.login.login_capture.is_none());
     assert_eq!(
         app.status.text,
         "Could not add account: Riot Client was not found"
@@ -158,7 +159,7 @@ fn starting_another_capture_discards_the_pending_draft_backup() {
     let draft = captured_account_draft(&backup_root, "puuid", "Main", "NA1", Shard::Na);
     let draft_slot = backup_root.join(draft.account_id.to_string());
     assert!(draft_slot.exists());
-    app.pending_account = Some(draft);
+    app.login.pending_account = Some(draft);
 
     let _ = app.update(Message::AddCurrentAccount);
 
@@ -182,9 +183,9 @@ fn login_capture_is_refused_while_an_account_is_launching() {
     ] {
         let _ = app.update(message);
 
-        assert!(!app.launcher_capture_in_progress);
-        assert!(!app.show_add_account_prompt);
-        assert_eq!(app.confirm_recapture_account, None);
+        assert!(!app.login.launcher_capture_in_progress);
+        assert!(!app.login.show_add_account_prompt);
+        assert_eq!(app.login.confirm_recapture_account, None);
         assert!(app.status.text.contains("launching"), "{}", app.status.text);
     }
 }
@@ -195,7 +196,7 @@ fn launch_is_refused_while_a_login_capture_runs() {
     let mut app = test_app(dir.path());
     let account = AccountProfile::new("Main", Shard::Na).expect("account");
     app.state.push_account(account.clone());
-    app.launcher_capture_in_progress = true;
+    app.login.launcher_capture_in_progress = true;
 
     let _ = app.update(Message::LaunchAccount(account.id));
 
@@ -307,8 +308,8 @@ fn a_finished_launch_check_leaves_a_dialog_opened_meanwhile() {
     ));
 
     assert_eq!(app.launching_account, Some(account.id));
-    assert!(app.show_import_account_prompt);
-    assert_eq!(app.import_account_input, "export");
+    assert!(app.login.show_import_account_prompt);
+    assert_eq!(app.login.import_account_input, "export");
 }
 
 #[test]
@@ -324,7 +325,7 @@ fn closing_the_import_prompt_forgets_the_pasted_export() {
     let _ = app.update(Message::CancelDeleteAccount);
     let _ = app.update(Message::OpenImportAccount);
 
-    assert_eq!(app.import_account_input, "");
+    assert_eq!(app.login.import_account_input, "");
 }
 
 #[test]
@@ -427,13 +428,13 @@ fn recapture_asks_for_confirmation_before_starting() {
 
     let _ = app.update(Message::RequestLauncherSessionLogin(account.id));
 
-    assert_eq!(app.confirm_recapture_account, Some(account.id));
-    assert!(!app.launcher_capture_in_progress);
+    assert_eq!(app.login.confirm_recapture_account, Some(account.id));
+    assert!(!app.login.launcher_capture_in_progress);
 
     let _ = app.update(Message::CancelLauncherSessionLogin);
 
-    assert_eq!(app.confirm_recapture_account, None);
-    assert!(!app.launcher_capture_in_progress);
+    assert_eq!(app.login.confirm_recapture_account, None);
+    assert!(!app.login.launcher_capture_in_progress);
 }
 
 #[test]
@@ -443,17 +444,17 @@ fn add_account_prompt_warns_when_valorant_is_running() {
 
     let task = app.update(Message::AddAccount);
 
-    assert!(app.show_add_account_prompt);
+    assert!(app.login.show_add_account_prompt);
     assert!(
         task.units() > 0,
         "opening the prompt checks for a running game"
     );
 
     let _ = app.update(Message::CapturePromptGameChecked(true));
-    assert!(app.capture_prompt_valorant_running);
+    assert!(app.login.capture_prompt_valorant_running);
 
     let _ = app.update(Message::CancelAddAccountCapture);
-    assert!(!app.capture_prompt_valorant_running);
+    assert!(!app.login.capture_prompt_valorant_running);
 }
 
 #[test]
@@ -470,10 +471,10 @@ fn recapture_prompt_warns_when_valorant_is_running() {
     );
 
     let _ = app.update(Message::CapturePromptGameChecked(true));
-    assert!(app.capture_prompt_valorant_running);
+    assert!(app.login.capture_prompt_valorant_running);
 
     let _ = app.update(Message::CancelLauncherSessionLogin);
-    assert!(!app.capture_prompt_valorant_running);
+    assert!(!app.login.capture_prompt_valorant_running);
 }
 
 #[test]
@@ -485,7 +486,7 @@ fn a_late_game_check_does_not_warn_once_the_prompt_closed() {
     let _ = app.update(Message::CancelAddAccountCapture);
     let _ = app.update(Message::CapturePromptGameChecked(true));
 
-    assert!(!app.capture_prompt_valorant_running);
+    assert!(!app.login.capture_prompt_valorant_running);
 }
 
 #[test]
@@ -665,14 +666,14 @@ fn a_sign_in_without_stay_signed_in_is_noticed_and_the_capture_keeps_waiting() {
     for _ in 0..crate::LOGIN_CAPTURE_UNTICKED_CHECKS - 1 {
         let _ = app.update(Message::LoginCaptureSignInChecked(true));
     }
-    assert!(!app.login_capture.as_ref().unwrap().unticked());
+    assert!(!app.login.login_capture.as_ref().unwrap().unticked());
     let _ = app.update(Message::LoginCaptureSignInChecked(true));
-    assert!(app.login_capture.as_ref().unwrap().unticked());
-    assert!(app.login_capture.as_ref().unwrap().wait.is_some());
+    assert!(app.login.login_capture.as_ref().unwrap().unticked());
+    assert!(app.login.login_capture.as_ref().unwrap().wait.is_some());
 
     // Signing out to try again goes back to waiting.
     let _ = app.update(Message::LoginCaptureSignInChecked(false));
-    assert!(!app.login_capture.as_ref().unwrap().unticked());
+    assert!(!app.login.login_capture.as_ref().unwrap().unticked());
 }
 
 #[test]
@@ -697,12 +698,12 @@ fn add_current_account_starts_capture_without_login_prompt() {
 
     let _ = app.update(Message::AddCurrentAccount);
 
-    assert!(app.launcher_capture_in_progress);
+    assert!(app.login.launcher_capture_in_progress);
     assert_eq!(
-        app.launcher_capture_kind,
+        app.login.launcher_capture_kind,
         Some(crate::LauncherCaptureKind::Current)
     );
-    assert!(!app.show_add_account_prompt);
+    assert!(!app.login.show_add_account_prompt);
     assert_eq!(
         app.status,
         Status::progress("Capturing the Riot account currently signed in")
@@ -713,7 +714,7 @@ fn add_current_account_starts_capture_without_login_prompt() {
 fn current_account_capture_success_populates_confirmation_fields() {
     let dir = tempdir().expect("temp dir");
     let mut app = test_app(dir.path());
-    app.launcher_capture_in_progress = true;
+    app.login.launcher_capture_in_progress = true;
     app.status = Status::progress("Capturing the Riot account currently signed in");
     let draft = captured_account_draft(
         &app.repo.launcher_backups_dir(),
@@ -725,10 +726,10 @@ fn current_account_capture_success_populates_confirmation_fields() {
 
     let _ = app.update(Message::CurrentAccountCaptureFinished(Ok(draft.clone())));
 
-    assert!(!app.launcher_capture_in_progress);
-    assert_eq!(app.launcher_capture_kind, None);
-    assert_eq!(app.pending_account, Some(draft));
-    assert_eq!(app.new_display_name, "Player");
+    assert!(!app.login.launcher_capture_in_progress);
+    assert_eq!(app.login.launcher_capture_kind, None);
+    assert_eq!(app.login.pending_account, Some(draft));
+    assert_eq!(app.login.new_display_name, "Player");
     // The confirm dialog opens, so the capture's toast ends.
     assert_eq!(app.status, Status::default());
 }
@@ -737,15 +738,15 @@ fn current_account_capture_success_populates_confirmation_fields() {
 fn current_account_capture_failure_clears_capture_state() {
     let dir = tempdir().expect("temp dir");
     let mut app = test_app(dir.path());
-    app.launcher_capture_in_progress = true;
+    app.login.launcher_capture_in_progress = true;
 
     let _ = app.update(Message::CurrentAccountCaptureFinished(Err(
         "Riot Client is not signed in with Stay signed in enabled".to_string(),
     )));
 
-    assert!(!app.launcher_capture_in_progress);
-    assert_eq!(app.launcher_capture_kind, None);
-    assert_eq!(app.pending_account, None);
+    assert!(!app.login.launcher_capture_in_progress);
+    assert_eq!(app.login.launcher_capture_kind, None);
+    assert_eq!(app.login.pending_account, None);
     assert_eq!(
         app.status.text,
         "Could not add current account: Riot Client is not signed in with Stay signed in enabled"
@@ -771,7 +772,7 @@ fn confirming_new_current_account_saves_and_selects_profile() {
 
     assert_eq!(app.state.accounts.len(), 1);
     assert_eq!(app.state.selected_account, Some(draft.account_id));
-    assert_eq!(app.pending_account, None);
+    assert_eq!(app.login.pending_account, None);
     assert_eq!(saved.accounts.len(), 1);
     assert_eq!(saved.selected_account, Some(draft.account_id));
     assert_eq!(saved.accounts[0].puuid.as_deref(), Some("puuid-a"));
@@ -831,7 +832,7 @@ fn duplicate_current_account_capture_updates_existing_profile_without_confirmati
 
     assert_eq!(app.state.accounts.len(), 1);
     assert_eq!(app.state.selected_account, Some(existing_id));
-    assert_eq!(app.pending_account, None);
+    assert_eq!(app.login.pending_account, None);
     assert_eq!(
         app.state.accounts[0].riot_id().as_deref(),
         Some("Player#NA1")
@@ -886,7 +887,7 @@ fn a_captured_account_opens_the_accounts_tab_to_confirm_it() {
 fn adding_the_current_account_says_it_discarded_the_unsaved_one() {
     let dir = tempdir().expect("temp dir");
     let mut app = test_app(dir.path());
-    app.pending_account = Some(captured_account_draft(
+    app.login.pending_account = Some(captured_account_draft(
         &app.repo.launcher_backups_dir(),
         "puuid-a",
         "Player",
@@ -896,7 +897,7 @@ fn adding_the_current_account_says_it_discarded_the_unsaved_one() {
 
     let _ = app.update(Message::AddCurrentAccount);
 
-    assert_eq!(app.pending_account, None);
+    assert_eq!(app.login.pending_account, None);
     assert!(app.status.text.contains("Discarded"), "{}", app.status.text);
 }
 
@@ -904,7 +905,7 @@ fn adding_the_current_account_says_it_discarded_the_unsaved_one() {
 fn adding_a_new_account_says_it_discarded_the_unsaved_one() {
     let dir = tempdir().expect("temp dir");
     let mut app = test_app(dir.path());
-    app.pending_account = Some(captured_account_draft(
+    app.login.pending_account = Some(captured_account_draft(
         &app.repo.launcher_backups_dir(),
         "puuid-a",
         "Player",
@@ -914,7 +915,7 @@ fn adding_a_new_account_says_it_discarded_the_unsaved_one() {
 
     let _ = app.update(Message::ConfirmAddAccountCapture);
 
-    assert_eq!(app.pending_account, None);
+    assert_eq!(app.login.pending_account, None);
     assert!(app.status.text.contains("Discarded"), "{}", app.status.text);
 }
 
@@ -939,6 +940,6 @@ fn canceling_captured_current_account_removes_temporary_backup() {
 
     let _ = app.update(Message::CancelCapturedAccount);
 
-    assert_eq!(app.pending_account, None);
+    assert_eq!(app.login.pending_account, None);
     assert!(!backup_slot.exists());
 }

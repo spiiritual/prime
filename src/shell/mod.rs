@@ -72,22 +72,24 @@ impl PrimeApp {
         let dialog = self.open_dialog().and_then(|dialog| {
             let overlay = match dialog {
                 Dialog::AddAccount => {
-                    add_account_prompt_overlay(self.capture_prompt_valorant_running)
+                    add_account_prompt_overlay(self.login.capture_prompt_valorant_running)
                 }
-                Dialog::LoginCapture => login_capture_overlay(self, self.login_capture.as_ref()?),
+                Dialog::LoginCapture => {
+                    login_capture_overlay(self, self.login.login_capture.as_ref()?)
+                }
                 Dialog::CapturedAccount => {
-                    captured_account_overlay(self, self.pending_account.as_ref()?)
+                    captured_account_overlay(self, self.login.pending_account.as_ref()?)
                 }
                 Dialog::ImportAccount => import_account_prompt_overlay(self),
                 Dialog::ExportAccount => {
-                    export_account_prompt_overlay(self.exported_account.as_ref()?)
+                    export_account_prompt_overlay(self.login.exported_account.as_ref()?)
                 }
                 Dialog::DeleteAccount => {
                     delete_account_prompt_overlay(self.account_by_id(self.confirm_delete_account?)?)
                 }
                 Dialog::Recapture => recapture_prompt_overlay(
-                    self.account_by_id(self.confirm_recapture_account?)?,
-                    self.capture_prompt_valorant_running,
+                    self.account_by_id(self.login.confirm_recapture_account?)?,
+                    self.login.capture_prompt_valorant_running,
                 ),
                 Dialog::SettingsChange => {
                     settings_change_prompt_overlay(self, self.confirm_settings_change.as_ref()?)?
@@ -1775,7 +1777,7 @@ fn captured_account_overlay<'a>(
         ),
         dialog_field(
             "Display name",
-            theme::text_input("Display name", &app.new_display_name)
+            theme::text_input("Display name", &app.login.new_display_name)
                 .on_input(Message::NewDisplayNameChanged)
                 .on_submit(Message::ConfirmCapturedAccount),
             Some("Shown in Prime only."),
@@ -1798,7 +1800,7 @@ fn captured_account_overlay<'a>(
                 theme::Icon::Check,
                 "Save account",
                 theme::primary_button_style,
-                (!app.new_display_name.trim().is_empty())
+                (!app.login.new_display_name.trim().is_empty())
                     .then_some(Message::ConfirmCapturedAccount),
             ),
         ],
@@ -1819,20 +1821,21 @@ fn short_puuid(puuid: &str) -> String {
 
 fn import_account_prompt_overlay(app: &PrimeApp) -> Element<'_, Message> {
     let import_ready =
-        !app.import_account_in_progress && !app.import_account_input.trim().is_empty();
-    let mut import_input = theme::text_input("Paste account export", &app.import_account_input)
-        .font(theme::MONO_FONT)
-        .line_height(theme::MONO_LINE_HEIGHT)
-        .size(12)
-        // The design's 96px box with the export on its first line.
-        .padding(Padding {
-            top: 10.0,
-            right: 12.0,
-            bottom: 68.0,
-            left: 12.0,
-        });
+        !app.login.import_account_in_progress && !app.login.import_account_input.trim().is_empty();
+    let mut import_input =
+        theme::text_input("Paste account export", &app.login.import_account_input)
+            .font(theme::MONO_FONT)
+            .line_height(theme::MONO_LINE_HEIGHT)
+            .size(12)
+            // The design's 96px box with the export on its first line.
+            .padding(Padding {
+                top: 10.0,
+                right: 12.0,
+                bottom: 68.0,
+                left: 12.0,
+            });
 
-    if !app.import_account_in_progress {
+    if !app.login.import_account_in_progress {
         import_input = import_input.on_input(Message::ImportAccountInputChanged);
 
         if import_ready {
@@ -1849,9 +1852,9 @@ fn import_account_prompt_overlay(app: &PrimeApp) -> Element<'_, Message> {
         vec![
             dialog_button(
                 "Cancel",
-                (!app.import_account_in_progress).then_some(Message::CancelImportAccount),
+                (!app.login.import_account_in_progress).then_some(Message::CancelImportAccount),
             ),
-            if app.import_account_in_progress {
+            if app.login.import_account_in_progress {
                 button(
                     row![
                         spinner(app.loading_frame, 15.0, theme::BG),
@@ -1869,7 +1872,7 @@ fn import_account_prompt_overlay(app: &PrimeApp) -> Element<'_, Message> {
             } else {
                 dialog_action(
                     theme::Icon::Download,
-                    if app.import_account_in_progress {
+                    if app.login.import_account_in_progress {
                         "Importing\u{2026}"
                     } else {
                         "Import"
