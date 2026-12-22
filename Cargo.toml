@@ -8,6 +8,7 @@ publish = false
 
 [workspace.dependencies]
 aim = { path = "crates/aim" }
+login = { path = "crates/login" }
 platform = { path = "crates/platform" }
 riot = { path = "crates/riot" }
 base64 = "0.23.1"
@@ -46,6 +47,7 @@ image-viewer-testing = []
 
 [dependencies]
 aim.workspace = true
+login.workspace = true
 platform.workspace = true
 riot.workspace = true
 base64.workspace = true
@@ -53,15 +55,12 @@ flate2.workspace = true
 image.workspace = true
 iced.workspace = true
 log.workspace = true
-reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 time.workspace = true
 tokio.workspace = true
 tray-icon.workspace = true
-url.workspace = true
-uuid.workspace = true
 velopack.workspace = true
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
@@ -69,7 +68,9 @@ windows-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+login = { workspace = true, features = ["test-support"] }
 platform = { workspace = true, features = ["test-support"] }
+reqwest.workspace = true
 riot = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 

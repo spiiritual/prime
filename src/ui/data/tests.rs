@@ -4,9 +4,9 @@ use super::*;
 use std::path::PathBuf;
 
 use crate::account::AccountProfile;
-use crate::login::session::ApiIdentity;
-use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::storage::StoredState;
+use ::login::session::ApiIdentity;
+use ::login::{AccountId, AuthSession, LauncherSessionBackup};
 
 #[test]
 fn cache_account_api_context_leaves_the_account_alone_for_another_riot_account() {

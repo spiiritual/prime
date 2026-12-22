@@ -4,7 +4,7 @@ use riot::auth::jwt_expires_at;
 use riot::local_client::entitlements_token_body;
 use serde::Deserialize;
 
-use crate::login::AuthSession;
+use crate::AuthSession;
 
 /// Whether the Riot Client on this PC is signed in to any account, judged by whether its
 /// entitlements token has a subject. Nothing from the token is kept.

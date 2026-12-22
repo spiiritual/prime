@@ -2158,6 +2158,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 
 [[package]]
+name = "login"
+version = "0.3.4"
+dependencies = [
+ "base64 0.23.1",
+ "platform",
+ "reqwest",
+ "riot",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "lru"
 version = "0.16.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3143,6 +3161,7 @@ dependencies = [
  "iced",
  "image",
  "log",
+ "login",
  "platform",
  "reqwest",
  "riot",
@@ -3153,8 +3172,6 @@ dependencies = [
  "time",
  "tokio",
  "tray-icon",
- "url",
- "uuid",
  "velopack",
  "windows-sys 0.61.2",
  "winresource",

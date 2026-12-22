@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 use thiserror::Error;
 use time::OffsetDateTime;
 
-use crate::login::AccountId;
+use ::login::AccountId;
 
 mod summary;
 

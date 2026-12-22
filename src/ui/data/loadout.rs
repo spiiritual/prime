@@ -4,7 +4,7 @@ use super::image_assets::{LoadoutMetadata, cache_loadout_images, fetch_loadout_m
 use super::shop::{
     RADIANITE_POINTS_UUID, format_whole_number, remaining_seconds_at, shop_currency_name,
 };
-use crate::login::session::{ApiIdentity, resolve_credentials};
+use ::login::session::{ApiIdentity, resolve_credentials};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::ui) struct LoadoutResult {

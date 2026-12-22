@@ -2,10 +2,10 @@ use riot::client::{ApiCredentials, RiotApi};
 use riot::models::PlayerInfoResponse;
 use riot::region::{Shard, ValorantRegion};
 
-use crate::login::files::{persist_refreshed_refresh_token, read_backup_refresh_token};
-use crate::login::input::LoginInput;
-use crate::login::requests::{self, SignInError};
-use crate::login::{AuthSession, LauncherSessionBackup};
+use crate::files::{persist_refreshed_refresh_token, read_backup_refresh_token};
+use crate::input::LoginInput;
+use crate::requests::{self, SignInError};
+use crate::{AuthSession, LauncherSessionBackup};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ApiIdentity {
@@ -299,14 +299,14 @@ pub async fn refreshed_api_session(
 /// The Riot Client's own session when it's signed in on this PC as this account, so Prime doesn't
 /// refresh a second session alongside the game's. Riot asking for Riot Mobile verification
 /// before ranked lined up with Prime polling through a second session.
-async fn riot_client_session(login: &LoginInput) -> Option<ApiSession> {
+pub async fn riot_client_session(login: &LoginInput) -> Option<ApiSession> {
     let puuid = login.puuid.as_deref().or_else(|| {
         login
             .launcher_session
             .as_ref()
             .map(|backup| backup.puuid.as_str())
     })?;
-    let session = crate::login::riot_client::signed_in_session(puuid).await?;
+    let session = crate::riot_client::signed_in_session(puuid).await?;
 
     Some(ApiSession {
         session,
@@ -410,19 +410,21 @@ pub async fn entitlement_token(api: &RiotApi, session: &AuthSession) -> Result<S
         .map_err(|error| error.to_string())
 }
 
+/// A sign-in redirect URL whose access token belongs to the given Riot account.
+#[cfg(any(test, feature = "test-support"))]
+pub fn redirect_url_for_subject(subject: &str) -> String {
+    use base64::Engine;
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+
+    let claims = URL_SAFE_NO_PAD.encode(format!(r#"{{"sub":"{subject}"}}"#));
+    format!(
+        "https://playvalorant.com/opt_in#access_token=header.{claims}.signature&expires_in=3600"
+    )
+}
+
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
-
-    pub(crate) fn redirect_url_for_subject(subject: &str) -> String {
-        use base64::Engine;
-        use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-
-        let claims = URL_SAFE_NO_PAD.encode(format!(r#"{{"sub":"{subject}"}}"#));
-        format!(
-            "https://playvalorant.com/opt_in#access_token=header.{claims}.signature&expires_in=3600"
-        )
-    }
 
     fn player_info(puuid: &str) -> riot::models::PlayerInfoResponse {
         serde_json::from_value(serde_json::json!({
@@ -569,9 +571,8 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn a_stored_token_for_another_riot_account_is_not_used() {
-        let tokens =
-            crate::login::requests::parse_redirect_tokens(&redirect_url_for_subject("puuid-b"))
-                .expect("tokens");
+        let tokens = crate::requests::parse_redirect_tokens(&redirect_url_for_subject("puuid-b"))
+            .expect("tokens");
         let account = LoginInput {
             puuid: Some("puuid-a".to_string()),
             session: Some(tokens.into_session()),

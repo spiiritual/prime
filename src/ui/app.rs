@@ -9,17 +9,17 @@ use std::path::Path;
 use crate::account::{AccountPenaltyStatus, AccountProfile, CompetitiveRank};
 use crate::account_loading::load_accounts;
 use crate::account_transfer::{export_account, import_account};
-use crate::login::capture::{
+use crate::storage::{AccountRepository, StoredState};
+use ::login::capture::{
     finish_account_capture, finish_verified_launcher_session_login, prepare_login_capture,
     start_current_account_capture,
 };
-use crate::login::files::{
+use ::login::files::{
     CapturedLauncherSession, adopt_launcher_session_backup, remove_launcher_session_backup,
 };
-use crate::login::requests::{RedirectTokens, parse_redirect_tokens};
-use crate::login::switch::{PreviousAccountSync, launch_account};
-use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
-use crate::storage::{AccountRepository, StoredState};
+use ::login::requests::{RedirectTokens, parse_redirect_tokens};
+use ::login::switch::{PreviousAccountSync, launch_account};
+use ::login::{AccountId, AuthSession, LauncherSessionBackup};
 
 use super::aim::{AimMessage, AimPhase, AimTrainerTab};
 use super::data::account_details::{
@@ -2623,7 +2623,7 @@ impl PrimeApp {
                     return Task::none();
                 }
                 Task::perform(
-                    crate::login::riot_client::riot_client_signed_in(),
+                    ::login::riot_client::riot_client_signed_in(),
                     Message::LoginCaptureSignInChecked,
                 )
             }
@@ -3914,7 +3914,7 @@ impl PrimeApp {
     fn update_existing_captured_account(
         &mut self,
         account_id: AccountId,
-        draft: crate::login::capture::CapturedAccountDraft,
+        draft: ::login::capture::CapturedAccountDraft,
     ) -> Task<Message> {
         let backup = match adopt_launcher_session_backup(
             self.repo.launcher_backups_dir(),

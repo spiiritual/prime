@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 use time::OffsetDateTime;
 
-use crate::login::{AccountId, LauncherSessionBackup};
+use crate::{AccountId, LauncherSessionBackup};
 
 pub const PRIVATE_SETTINGS_FILE: &str = "RiotGamesPrivateSettings.yaml";
 

@@ -19,14 +19,14 @@ use platform::image_cache::{CacheUsage, ImageCache};
 use platform::updater::{AvailableUpdate, UpdateCheckOutcome};
 use riot::chat_proxy::{ChatProxy, PresenceStatus};
 
-use crate::login::AccountId;
 use crate::storage::{AccountRepository, StoredState};
+use ::login::AccountId;
 use aim::{AimMessage, AimTrainerTab};
 
 use crate::account_loading::LoadedAccounts;
 use crate::game_settings::GameSettingsProfileMetadata;
-use crate::login::capture::CapturedAccountDraft;
-use crate::login::switch::LaunchAccountResult;
+use ::login::capture::CapturedAccountDraft;
+use ::login::switch::LaunchAccountResult;
 use data::account_details::{
     AccountActivityCheck, AccountAvailability, AccountAvailabilityRefresh, AccountRanksResult,
     RefreshedApiContext, RefreshedProfileIdentity,
@@ -1052,7 +1052,7 @@ enum Message {
     /// previous login could not be saved.
     LoginCapturePrepared {
         target: LoginCaptureTarget,
-        result: Result<crate::login::switch::PreviousAccountSync, String>,
+        result: Result<::login::switch::PreviousAccountSync, String>,
     },
     CancelLoginCapture,
     /// Whether VALORANT was running when the add or re-capture prompt opened.
@@ -1091,7 +1091,7 @@ enum Message {
     /// Re-capture for the given account finished; the capture is staged in its own slot.
     LauncherSessionLoginStarted(
         AccountId,
-        Result<crate::login::files::CapturedLauncherSession, String>,
+        Result<::login::files::CapturedLauncherSession, String>,
     ),
     RefreshProfileIdentity(AccountId),
     ProfileIdentityLoaded(AccountId, Result<RefreshedProfileIdentity, String>),

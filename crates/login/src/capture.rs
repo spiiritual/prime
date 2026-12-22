@@ -5,15 +5,15 @@ use riot::client::RiotApi;
 use riot::launch::{close_riot_client_processes, close_riot_processes, launch_riot_login_capture};
 use riot::region::Shard;
 
-use crate::login::files::{
+use crate::files::{
     CapturedLauncherSession, LauncherSessionError, capture_current_launcher_session,
     clear_existing_launcher_data_dirs, remove_launcher_session_backup,
     sync_signed_in_launcher_session,
 };
-use crate::login::requests;
-use crate::login::session::{reauth_launcher_backup, resolve_session_shard};
-use crate::login::switch::PreviousAccountSync;
-use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
+use crate::requests;
+use crate::session::{reauth_launcher_backup, resolve_session_shard};
+use crate::switch::PreviousAccountSync;
+use crate::{AccountId, AuthSession, LauncherSessionBackup};
 
 pub const LOGIN_CAPTURE_TIMEOUT: Duration = Duration::from_secs(600);
 pub const LOGIN_CAPTURE_POLL_INTERVAL: Duration = Duration::from_secs(2);
@@ -274,7 +274,7 @@ impl CapturedAccountDraft {
 mod tests {
     use super::*;
 
-    use crate::login::files::LauncherSessionError;
+    use crate::files::LauncherSessionError;
 
     #[test]
     fn a_login_capture_waits_while_riot_client_kept_no_login() {

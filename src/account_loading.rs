@@ -1,7 +1,7 @@
 //! Loading the saved accounts when Prime starts.
 
-use crate::login::files::{remove_legacy_launcher_backups, remove_unreferenced_launcher_backups};
 use crate::storage::{AccountRepository, StoredState};
+use ::login::files::{remove_legacy_launcher_backups, remove_unreferenced_launcher_backups};
 
 #[derive(Clone, Debug)]
 pub struct LoadedAccounts {
@@ -73,7 +73,7 @@ pub(crate) mod tests {
 
     use super::*;
     use crate::account::AccountProfile;
-    use crate::login::{AccountId, LauncherSessionBackup};
+    use ::login::{AccountId, LauncherSessionBackup};
 
     #[test]
     fn loading_accounts_removes_unreferenced_backup_slots() {

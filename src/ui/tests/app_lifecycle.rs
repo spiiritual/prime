@@ -626,3 +626,17 @@ fn export_logs_runs_once_at_a_time_and_names_no_account() {
     assert!(!app.logs_exporting);
     assert_eq!(app.status.kind, StatusKind::Error);
 }
+
+#[tokio::test]
+async fn app_tests_never_ask_the_real_riot_client() {
+    assert!(!platform::real_pc::allowed());
+    let input = ::login::LoginInput {
+        puuid: Some("puuid-a".into()),
+        ..Default::default()
+    };
+    assert!(
+        ::login::session::riot_client_session(&input)
+            .await
+            .is_none()
+    );
+}

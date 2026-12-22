@@ -11,7 +11,7 @@ use thiserror::Error;
 use time::OffsetDateTime;
 use url::Url;
 
-use crate::login::AuthSession;
+use crate::AuthSession;
 
 const RIOT_TOKEN_URL: &str = "https://auth.riotgames.com/token";
 const RIOT_CLIENT_USER_AGENT: &str =

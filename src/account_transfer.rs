@@ -9,11 +9,11 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::account::AccountProfile;
-use crate::login::files::{
+use ::login::files::{
     PRIVATE_SETTINGS_FILE, private_settings_refresh_token, private_settings_signed_in_puuid,
 };
-use crate::login::input::AccountSessionError;
-use crate::login::{AccountId, LauncherSessionBackup};
+use ::login::input::AccountSessionError;
+use ::login::{AccountId, LauncherSessionBackup};
 
 const EXPORT_VERSION: u32 = 1;
 const MAX_ENCODED_EXPORT_BYTES: usize = 64 * 1024 * 1024;
@@ -526,7 +526,7 @@ mod tests {
     use riot::region::Shard;
     use tempfile::tempdir;
 
-    use crate::login::{AuthSession, LauncherSessionBackup};
+    use ::login::{AuthSession, LauncherSessionBackup};
 
     use super::*;
 

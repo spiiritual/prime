@@ -167,15 +167,15 @@ Off by default, so release builds leave it out.
 ## Code layout
 
 The workspace is being split into crates (`docs/superpowers/specs/2026-12-22-crates-design.md`). The
-root package `prime` is the app, and the others live in `crates/`. Only `platform`, `riot` and `aim`
-exist so far; the rest of the code is still in `prime`'s `src/`.
+root package `prime` is the app, and the others live in `crates/`. Only `platform`, `riot`, `aim` and
+`login` exist so far; the rest of the code is still in `prime`'s `src/`.
 
 | Crate | Holds | May use | Exists |
 |---|---|---|---|
 | `platform` | Windows and file helpers, logs, updates, image cache | none of ours | yes |
 | `riot` | Riot's servers, Riot Client on this PC, chat proxy | `platform` | yes |
 | `aim` | the aim trainer game and raw mouse input | `platform` | yes |
-| `login` | everything about logins, no UI | `riot`, `platform` | not yet |
+| `login` | everything about logins, no UI | `riot`, `platform` | yes |
 | `accounts` | account profiles, `accounts.json`, export and import, settings presets | `login`, `riot`, `aim`, `platform` | not yet |
 | `prime` | the app | all of them | yes |
 
@@ -202,16 +202,17 @@ in `crates/riot/tests/fixtures/`.
 cursor clip (`raw_mouse.rs`). It uses no iced; `src/ui/aim.rs` converts its types and runs the
 reader as a subscription.
 
-Within `prime`, dependencies run one way: `src/login` → `src/ui/data` → `src/ui/app.rs` → views,
-all of them on top of the `riot` crate. `login` uses no iced, account profiles, storage or UI.
+`crates/login/src/`: signing in as a Riot account. `lib.rs` has `AccountId`, `AuthSession` and
+`LauncherSessionBackup`; `input.rs` `LoginInput`, what sign-in needs from an account
+(`AccountProfile::login_input`), and the PUUID check; `requests.rs` the sign-in requests and
+redirect-token parsing; `riot_client.rs` the running Riot Client's session; `session.rs` an
+account's API session, identity, region and shard; `capture.rs` login capture; `switch.rs`
+switching accounts and launching; `files/` the Riot Client's saved login on disk. It uses no iced,
+account profiles, storage or UI. The app writes `::login::` with the leading colons.
 
-- `src/login/`: signing in as a Riot account. `mod.rs` has `AccountId`, `AuthSession` and
-  `LauncherSessionBackup`; `input.rs` `LoginInput`, what sign-in needs from an account
-  (`AccountProfile::login_input`), and the PUUID check; `requests.rs` the sign-in requests and
-  redirect-token parsing; `riot_client.rs` the running Riot Client's session; `session.rs` an
-  account's API session, identity, region and shard; `capture.rs` login capture; `switch.rs`
-  switching accounts and launching; `files/` the Riot Client's saved login on disk. It never depends
-  on account profiles.
+Within `prime`, dependencies run one way: `src/ui/data` → `src/ui/app.rs` → views, all of them on
+top of the `login` and `riot` crates.
+
 - `src/ui/data/`: async loaders and view models for Shop, Loadout, Battle Pass, account details,
   images and settings profiles.
 - `src/ui/app.rs`: how `PrimeApp` handles each `Message`. `src/ui/mod.rs` holds the state, `Message` and

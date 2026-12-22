@@ -174,10 +174,7 @@ impl PrimeApp {
         layers.into()
     }
 
-    pub(super) fn account_by_id(
-        &self,
-        account_id: crate::login::AccountId,
-    ) -> Option<&AccountProfile> {
+    pub(super) fn account_by_id(&self, account_id: ::login::AccountId) -> Option<&AccountProfile> {
         self.state
             .accounts
             .iter()

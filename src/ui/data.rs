@@ -20,9 +20,9 @@ use time::format_description::well_known::Rfc3339;
 use crate::account::{
     AccountPenalty, AccountPenaltyDuration, AccountPenaltyStatus, AccountProfile, CompetitiveRank,
 };
-use crate::login::session::ApiIdentity;
-use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::storage::StoredState;
+use ::login::session::ApiIdentity;
+use ::login::{AccountId, AuthSession, LauncherSessionBackup};
 
 pub(super) mod account_details;
 pub(super) mod game_settings;

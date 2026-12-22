@@ -7,7 +7,7 @@ use crate::game_settings::{
     GameSettingsProfileRepository, VALORANT_PLAYER_SETTINGS_TYPE, ValorantSettingsDocument,
     apply_preset, new_profile_id,
 };
-use crate::login::session::{ApiIdentity, resolve_session};
+use ::login::session::{ApiIdentity, resolve_session};
 
 #[derive(Clone, Debug)]
 pub(in crate::ui) struct SavedGameSettingsResult {

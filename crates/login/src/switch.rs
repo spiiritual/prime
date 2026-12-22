@@ -7,11 +7,11 @@ use riot::launch::{
     wait_for_valorant_window,
 };
 
-use crate::login::files::{
+use crate::files::{
     apply_launcher_session_backup, sync_current_launcher_session_backup,
     sync_signed_in_launcher_session,
 };
-use crate::login::{AccountId, LauncherSessionBackup};
+use crate::{AccountId, LauncherSessionBackup};
 
 pub async fn launch_account(
     riot_client_path: Option<PathBuf>,

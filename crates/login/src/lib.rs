@@ -8,6 +8,8 @@ pub mod riot_client;
 pub mod session;
 pub mod switch;
 
+pub use input::{AccountSessionError, LoginInput, check_puuid};
+
 use std::fmt;
 use std::path::PathBuf;
 

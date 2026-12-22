@@ -39,13 +39,13 @@ use crate::account_loading::tests::account_with_backup;
 use crate::game_settings::{
     GameSettingsProfileMetadata, GameSettingsProfilePurpose, GameSettingsProfileSummary,
 };
-use crate::login::capture::CapturedAccountDraft;
-use crate::login::files::CapturedLauncherSession;
-use crate::login::session::ApiIdentity;
-use crate::login::session::tests::redirect_url_for_subject;
-use crate::login::switch::LaunchAccountResult;
-use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::storage::{AccountRepository, StoredState};
+use ::login::capture::CapturedAccountDraft;
+use ::login::files::CapturedLauncherSession;
+use ::login::session::ApiIdentity;
+use ::login::session::redirect_url_for_subject;
+use ::login::switch::LaunchAccountResult;
+use ::login::{AccountId, AuthSession, LauncherSessionBackup};
 
 mod accounts;
 mod aim_trainer;

@@ -14,13 +14,13 @@ use crate::game_settings::{
     CrosshairLines, CrosshairSummary, GameSettingsProfileMetadata, GameSettingsProfilePurpose,
     GameSettingsProfileSummary, Rgba,
 };
-use crate::login::AccountId;
 use crate::ui::components::{
     account_avatar, anchored_popover, card_style, mono, outlined, spinner,
 };
 use crate::ui::shell::popover_style;
 use crate::ui::theme::{self, Icon, button, text};
 use crate::ui::{Message, PrimeApp, SettingsChange};
+use ::login::AccountId;
 
 use super::accounts::{menu_item, now_unix, relative_time_label};
 

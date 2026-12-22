@@ -4,8 +4,8 @@ use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use thiserror::Error;
 use time::OffsetDateTime;
 
-use crate::login::input::{AccountSessionError, LoginInput, check_puuid};
-use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
+use ::login::input::{AccountSessionError, LoginInput, check_puuid};
+use ::login::{AccountId, AuthSession, LauncherSessionBackup};
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct CompetitiveRank {
