@@ -319,7 +319,7 @@ written.
 - Riot Client's `autoLaunch.disabled` flag, set by Riot's servers and on in every log that shows it
   since 2026-11-22, makes `--launch-product` stop at the Play button (`willAutoLaunch` turns false in
   its log). The local API's `POST /product-launcher/v1/products/valorant/patchlines/live` does what
-  Play does. It answers only once the game has started (9 seconds), and `/eligibility` under it says
+  Play does. It answers only once the game has started (about 10 seconds), and `/eligibility` under it says
   whether the game may be launched.
 - The chat proxy passes `--client-config-url=http://127.0.0.1:{port}` (no quotes) and rewrites
   `chat.host`, `chat.port` and `chat.affinities` in Riot's client config. The real server is the

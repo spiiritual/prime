@@ -9,7 +9,7 @@ use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use serde::Deserialize;
 
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(5);
-/// Riot Client answers a request to start the game only once it has: 9 seconds when measured.
+/// Riot Client answers a request to start the game only once it has: about 10 seconds when measured.
 const START_TIMEOUT: Duration = Duration::from_secs(60);
 const VALORANT_LAUNCHER: &str = "/product-launcher/v1/products/valorant/patchlines/live";
 
@@ -192,10 +192,12 @@ pub fn riot_client_running() -> bool {
 pub struct LaunchReadiness {
     pub signed_in_puuid: Option<String>,
     pub install: InstallState,
+    /// Changes whenever an update moves. Only for comparing.
+    pub update_progress: String,
     /// Riot Client's own check that the game may be launched.
     pub can_launch: bool,
-    /// Riot Client says it will start the game by itself.
-    pub will_auto_start: bool,
+    /// Riot Client will start the game by itself, or didn't say.
+    pub may_auto_start: bool,
 }
 
 /// VALORANT's files, as Riot Client sees them.
@@ -212,18 +214,15 @@ pub enum InstallState {
 /// What Riot Client says about starting VALORANT, or `None` while its local API doesn't answer.
 pub async fn launch_readiness() -> Option<LaunchReadiness> {
     let auth = read_lockfile()?;
-    let get = |path: &'static str| {
+    let get = |path: String| {
         let auth = &auth;
         async move { local_request(auth, |client, base| client.get(format!("{base}{path}"))).await }
     };
-    // Answers as soon as the local API is up, so its failure means the API isn't.
-    let context = get("/riot-client-lifecycle/v1/product-context").await;
-    let eligibility = format!("{VALORANT_LAUNCHER}/eligibility");
-    let (token, install, eligible) = tokio::join!(
-        get("/entitlements/v1/token"),
-        get("/patch/v1/installs/valorant.live/status"),
-        local_request(&auth, |client, base| client
-            .get(format!("{base}{eligibility}"))),
+    let (context, token, install, eligible) = tokio::join!(
+        get("/riot-client-lifecycle/v1/product-context".to_string()),
+        get("/entitlements/v1/token".to_string()),
+        get("/patch/v1/installs/valorant.live/status".to_string()),
+        get(format!("{VALORANT_LAUNCHER}/eligibility")),
     );
     if context.is_err() && token.is_err() && install.is_err() && eligible.is_err() {
         return None;
@@ -248,36 +247,44 @@ fn readiness(
         body.and_then(|body| serde_json::from_str::<serde_json::Value>(body).ok())
             .unwrap_or_default()
     };
+    let install = json(install);
+    let patch = &install["patch"];
     LaunchReadiness {
         signed_in_puuid: json(token)["subject"]
             .as_str()
             .and_then(|puuid| platform::non_empty_string(puuid.to_string())),
-        install: match json(install)["patch"]["state"].as_str() {
+        install: match patch["state"].as_str() {
             Some("up_to_date") => InstallState::UpToDate,
             Some("updating" | "repairing" | "pending_verify") => InstallState::Updating,
             Some("not_installed" | "out_of_date") => InstallState::NeedsPlayer,
             _ => InstallState::Unknown,
         },
+        update_progress: patch["progress"].to_string(),
         can_launch: json(eligible) == serde_json::Value::Bool(true),
-        will_auto_start: json(context)["willAutoLaunch"] == serde_json::Value::Bool(true),
+        may_auto_start: json(context)["willAutoLaunch"] != serde_json::Value::Bool(false),
     }
 }
 
-/// Asks Riot Client to start VALORANT, as its Play button does. Returns once it has.
+/// Asks Riot Client to start VALORANT, as its Play button does. Returns once it has, or once it's
+/// taking so long that it may still: only a refusal is an error.
 pub async fn start_valorant() -> Result<(), String> {
     let auth = read_lockfile().ok_or_else(|| "Riot Client isn't running".to_string())?;
     log::info!("asking Riot Client to start VALORANT");
-    let result = local_request(&auth, |client, base| {
+    let request = local_request(&auth, |client, base| {
         client
             .post(format!("{base}{VALORANT_LAUNCHER}"))
-            .timeout(START_TIMEOUT)
-    })
-    .await;
-    match &result {
-        Ok(_) => log::info!("Riot Client started VALORANT"),
-        Err(error) => log::warn!("Riot Client didn't start VALORANT: {error}"),
+            // The timeout below ends first, so running out of time isn't taken for a refusal.
+            .timeout(START_TIMEOUT * 2)
+    });
+    match tokio::time::timeout(START_TIMEOUT, request).await {
+        Ok(Ok(_)) => log::info!("Riot Client started VALORANT"),
+        Ok(Err(error)) => {
+            log::warn!("Riot Client didn't start VALORANT: {error}");
+            return Err(error);
+        }
+        Err(_) => log::warn!("Riot Client hasn't answered the request to start VALORANT"),
     }
-    result.map(drop)
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -511,7 +518,7 @@ mod tests {
         let ready = readiness(
             Some(r#"{"patchlineId":"live","productId":"valorant","willAutoLaunch":false}"#),
             Some(r#"{"accessToken":"a","subject":"puuid","token":"t"}"#),
-            Some(r#"{"patch":{"state":"up_to_date"}}"#),
+            Some(r#"{"patch":{"state":"up_to_date","progress":{"progress":0.5}}}"#),
             Some("true"),
         );
 
@@ -520,8 +527,9 @@ mod tests {
             LaunchReadiness {
                 signed_in_puuid: Some("puuid".to_string()),
                 install: InstallState::UpToDate,
+                update_progress: r#"{"progress":0.5}"#.to_string(),
                 can_launch: true,
-                will_auto_start: false,
+                may_auto_start: false,
             }
         );
     }
@@ -534,8 +542,9 @@ mod tests {
                 LaunchReadiness {
                     signed_in_puuid: None,
                     install: InstallState::Unknown,
+                    update_progress: "null".to_string(),
                     can_launch: false,
-                    will_auto_start: false,
+                    may_auto_start: true,
                 }
             );
         }

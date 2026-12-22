@@ -437,6 +437,7 @@ impl PrimeApp {
         self.launch.unavailable_launch_warning = None;
         self.clear_progress_status();
         self.launch.launching_account = Some(id);
+        self.launch.progress = LaunchProgress::default();
 
         // Shop and Loadout show the selected account, so they reload when launching switched it.
         let reload = if selection_changed {

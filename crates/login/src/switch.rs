@@ -15,7 +15,6 @@ use crate::files::{
 use crate::game_start::{GameStart, LaunchProgress, LaunchStage, Step};
 use crate::{AccountId, LauncherSessionBackup};
 
-const VALORANT_OPEN_TIMEOUT: Duration = Duration::from_secs(300);
 const VALORANT_OPEN_POLL_INTERVAL: Duration = Duration::from_secs(1);
 
 /// Restores `backup`'s login, opens Riot Client and gets VALORANT running, keeping `progress` on
@@ -86,10 +85,9 @@ async fn start_game(
     progress: &LaunchProgress,
 ) -> Result<(), String> {
     let started = Instant::now();
-    let mut waiting_since = started;
     let mut game = GameStart::new(&backup.puuid);
 
-    while waiting_since.elapsed() < VALORANT_OPEN_TIMEOUT {
+    loop {
         if check_valorant_window().await? {
             return Ok(());
         }
@@ -97,33 +95,33 @@ async fn start_game(
         let riot_client = launch_readiness().await;
         let game_running = valorant_is_running().await;
         match game.next(riot_client.as_ref(), game_running, started.elapsed()) {
-            Step::Wait(stage) => {
-                // An update takes as long as it takes.
-                if stage == LaunchStage::Updating {
-                    waiting_since = Instant::now();
-                }
-                progress.set(stage);
+            Step::Wait(stage) => progress.set(stage),
+            // Riot Client replaces the login as it signs in. A launch that stalls after this
+            // would otherwise leave the old one.
+            Step::SaveLogin => {
+                progress.set(LaunchStage::Starting);
+                save_renewed_login(backup).await;
             }
             Step::Ask => {
                 progress.set(LaunchStage::Starting);
-                // Riot Client replaces the login as it signs in, so save the new one now: a
-                // launch that stalls from here on would leave the old one. The save once the
-                // window shows reports any failure.
-                let _ = sync_launcher_session_after_launch(backup.clone()).await;
                 game.answered(start_valorant().await.is_ok(), started.elapsed());
+            }
+            Step::GiveUp(reason) => {
+                save_renewed_login(backup).await;
+                return Err(reason.to_string());
             }
         }
 
         tokio::time::sleep(VALORANT_OPEN_POLL_INTERVAL).await;
     }
+}
 
-    Err(match progress.stage() {
-        LaunchStage::NeedsSignIn => {
-            "Riot Client didn't sign in to this account. Sign in there, or re-capture its login"
-        }
-        _ => "VALORANT didn't open. Press Play in Riot Client, or launch again",
+/// Saves the live login over `backup`'s files, if it's still that account's. A failure doesn't stop
+/// the launch.
+async fn save_renewed_login(backup: &LauncherSessionBackup) {
+    if let Err(error) = sync_launcher_session_after_launch(backup.clone()).await {
+        log::warn!("couldn't save the renewed login during a launch: {error}");
     }
-    .to_string())
 }
 
 async fn sync_launcher_session_after_launch(
