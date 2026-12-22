@@ -3,6 +3,7 @@
 pub mod files;
 pub mod input;
 pub mod requests;
+pub mod riot_client;
 
 use std::fmt;
 use std::path::PathBuf;

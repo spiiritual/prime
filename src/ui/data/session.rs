@@ -253,7 +253,7 @@ async fn riot_client_session(account: &LoginInput) -> Option<ApiSession> {
             .as_ref()
             .map(|backup| backup.puuid.as_str())
     })?;
-    let session = crate::riot::local_client::signed_in_session(puuid).await?;
+    let session = crate::login::riot_client::signed_in_session(puuid).await?;
 
     Some(ApiSession {
         session,

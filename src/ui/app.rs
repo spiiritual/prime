@@ -2621,7 +2621,7 @@ impl PrimeApp {
                     return Task::none();
                 }
                 Task::perform(
-                    crate::riot::local_client::riot_client_signed_in(),
+                    crate::login::riot_client::riot_client_signed_in(),
                     Message::LoginCaptureSignInChecked,
                 )
             }
