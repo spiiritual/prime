@@ -11,10 +11,12 @@ use ::accounts::profile::{AccountProfile, CompetitiveRank};
 use ::login::AccountId;
 
 use crate::accounts::details::AccountAvailability;
+use crate::login::LoginMessage;
+use crate::login::capture::LauncherCaptureKind;
 use crate::shell::popover_style;
 use crate::widgets::theme::{self, Icon, button, text};
 use crate::widgets::{account_avatar, anchored_popover, card_style, mono, skeleton, spinner};
-use crate::{AccountsTab, LauncherCaptureKind, Message, PrimeApp};
+use crate::{AccountsTab, Message, PrimeApp};
 
 const HERO_HEIGHT: f32 = 208.0;
 const HERO_BASE: Color = iced::color!(0x141821);
@@ -86,14 +88,14 @@ pub(crate) fn header_actions(app: &PrimeApp) -> Element<'_, Message> {
             "Import",
             None,
             (!app.login.import_account_in_progress && capture_idle)
-                .then_some(Message::OpenImportAccount),
+                .then_some(Message::Login(LoginMessage::OpenImportAccount)),
             false,
         ),
         header_button(
             Icon::LogIn,
             "Add current",
             capturing(LauncherCaptureKind::Current).then_some(app.loading_frame),
-            capture_idle.then_some(Message::AddCurrentAccount),
+            capture_idle.then_some(Message::Login(LoginMessage::AddCurrentAccount)),
             false,
         ),
         header_button(
@@ -101,7 +103,7 @@ pub(crate) fn header_actions(app: &PrimeApp) -> Element<'_, Message> {
             "Add account",
             // Its sign-in dialog shows the progress.
             None,
-            capture_idle.then_some(Message::AddAccount),
+            capture_idle.then_some(Message::Login(LoginMessage::AddAccount)),
             true,
         ),
     ]
@@ -387,7 +389,9 @@ fn launch_button<'a>(app: &'a PrimeApp, account: &'a AccountProfile) -> Element<
         )
         .padding([16, 26])
         .style(|_, status| cta_style(theme::GOLD, CAPTURE_TEXT, status, false))
-        .on_press_maybe((!blocked).then_some(Message::RequestLauncherSessionLogin(account.id)))
+        .on_press_maybe((!blocked).then_some(Message::Login(
+            LoginMessage::RequestLauncherSessionLogin(account.id),
+        )))
         .into();
     }
 
@@ -950,7 +954,9 @@ fn row_actions<'a>(
     let primary = if !account.has_launcher_session() {
         (!is_selected).then_some((
             "Capture login",
-            capture_idle.then_some(Message::RequestLauncherSessionLogin(account.id)),
+            capture_idle.then_some(Message::Login(LoginMessage::RequestLauncherSessionLogin(
+                account.id,
+            ))),
         ))
     } else if !is_selected {
         Some((
@@ -1016,7 +1022,9 @@ fn account_menu(app: &PrimeApp, account: &AccountProfile) -> Element<'static, Me
             Icon::LogIn,
             "Re-capture login",
             false,
-            capture_idle.then_some(Message::RequestLauncherSessionLogin(account_id)),
+            capture_idle.then_some(Message::Login(LoginMessage::RequestLauncherSessionLogin(
+                account_id,
+            ))),
         ),
         menu_item(
             Icon::RefreshCw,
@@ -1047,7 +1055,9 @@ fn account_menu(app: &PrimeApp, account: &AccountProfile) -> Element<'static, Me
             Icon::Upload,
             "Export account",
             false,
-            (!app.account_export_in_progress).then_some(Message::RequestExportAccount(account_id)),
+            (!app.account_export_in_progress).then_some(Message::Login(
+                LoginMessage::RequestExportAccount(account_id),
+            )),
         ))
         .push(menu_item(
             Icon::Trash,
@@ -1138,7 +1148,7 @@ fn first_account(app: &PrimeApp) -> Element<'_, Message> {
             "Sign in fresh in Riot Client. prime captures the login once you tick “Stay signed in”.",
             true,
             None,
-            capture_idle.then_some(Message::AddAccount),
+            capture_idle.then_some(Message::Login(LoginMessage::AddAccount)),
         ),
         first_account_option(
             Icon::LogIn,
@@ -1150,7 +1160,7 @@ fn first_account(app: &PrimeApp) -> Element<'_, Message> {
             },
             false,
             capturing_current.then_some(app.loading_frame),
-            capture_idle.then_some(Message::AddCurrentAccount),
+            capture_idle.then_some(Message::Login(LoginMessage::AddCurrentAccount)),
         ),
         first_account_option(
             Icon::Download,
@@ -1159,7 +1169,7 @@ fn first_account(app: &PrimeApp) -> Element<'_, Message> {
             false,
             None,
             (!app.login.import_account_in_progress && capture_idle)
-                .then_some(Message::OpenImportAccount),
+                .then_some(Message::Login(LoginMessage::OpenImportAccount)),
         ),
     ]
     .spacing(12);
@@ -1258,7 +1268,7 @@ fn first_account_option(
 pub(crate) fn save_settings_on_add_checkbox(app: &PrimeApp) -> Element<'_, Message> {
     checkbox(app.login.save_settings_on_add)
         .label("Save this account's VALORANT settings as a preset")
-        .on_toggle(Message::SaveSettingsOnAddToggled)
+        .on_toggle(|value| Message::Login(LoginMessage::SaveSettingsOnAddToggled(value)))
         .text_size(13)
         .into()
 }

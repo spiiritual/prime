@@ -26,6 +26,7 @@ use crate::live_match::data::{
 };
 use crate::loadout::data::tests::{battle_pass_display, battle_pass_with_chapters, loaded_loadout};
 use crate::loadout::data::{BattlePassProgressDisplay, LoadoutResult, LoadoutSummary};
+use crate::login::LoginMessage;
 use crate::presets::data::{
     AppliedGameSettingsResult, RestoredGameSettingsResult, SavedGameSettingsResult,
 };
@@ -127,23 +128,23 @@ fn captured_account_draft(
 /// Puts the app in a login capture that has opened Riot Client and is waiting for a sign-in.
 fn waiting_login_capture(
     app: &mut PrimeApp,
-    target: crate::LoginCaptureTarget,
+    target: crate::login::capture::LoginCaptureTarget,
 ) -> iced::task::Handle {
     let (_, handle) = iced::Task::<Message>::none().abortable();
     app.login.launcher_capture_in_progress = true;
     app.login.launcher_capture_kind = Some(target.kind());
-    app.login.login_capture = Some(crate::LoginCapture {
+    app.login.login_capture = Some(crate::login::capture::LoginCapture {
         wait: Some(handle.clone()),
-        ..crate::LoginCapture::new(target)
+        ..crate::login::capture::LoginCapture::new(target)
     });
     handle
 }
 
 /// Puts the app in a login capture that is still closing and reopening Riot Client.
-fn preparing_login_capture(app: &mut PrimeApp, target: crate::LoginCaptureTarget) {
+fn preparing_login_capture(app: &mut PrimeApp, target: crate::login::capture::LoginCaptureTarget) {
     app.login.launcher_capture_in_progress = true;
     app.login.launcher_capture_kind = Some(target.kind());
-    app.login.login_capture = Some(crate::LoginCapture::new(target));
+    app.login.login_capture = Some(crate::login::capture::LoginCapture::new(target));
 }
 
 fn empty_store_summary() -> StoreSummary {

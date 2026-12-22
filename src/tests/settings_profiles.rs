@@ -57,7 +57,9 @@ fn settings_profiles_have_their_own_accounts_sub_tab() {
         "NA1",
         Shard::Na,
     );
-    let _ = app.update(Message::CurrentAccountCaptureFinished(Ok(draft)));
+    let _ = app.update(Message::Login(LoginMessage::CurrentAccountCaptureFinished(
+        Ok(draft),
+    )));
     assert_eq!(app.active_accounts_tab, crate::AccountsTab::Accounts);
 }
 
@@ -73,9 +75,11 @@ fn adding_an_account_saves_its_settings_when_asked() {
         Shard::Na,
     );
 
-    let _ = app.update(Message::CurrentAccountCaptureFinished(Ok(draft.clone())));
-    let _ = app.update(Message::SaveSettingsOnAddToggled(true));
-    let task = app.update(Message::ConfirmCapturedAccount);
+    let _ = app.update(Message::Login(LoginMessage::CurrentAccountCaptureFinished(
+        Ok(draft.clone()),
+    )));
+    let _ = app.update(Message::Login(LoginMessage::SaveSettingsOnAddToggled(true)));
+    let task = app.update(Message::Login(LoginMessage::ConfirmCapturedAccount));
 
     assert_eq!(app.state.accounts.len(), 1);
     assert_eq!(app.settings_saving_account, Some(draft.account_id));
@@ -99,8 +103,10 @@ fn an_account_added_while_its_capture_waits_saves_no_preset_and_keeps_the_error(
         "NA1",
         Shard::Na,
     );
-    let _ = app.update(Message::CurrentAccountCaptureFinished(Ok(draft)));
-    let _ = app.update(Message::SaveSettingsOnAddToggled(true));
+    let _ = app.update(Message::Login(LoginMessage::CurrentAccountCaptureFinished(
+        Ok(draft),
+    )));
+    let _ = app.update(Message::Login(LoginMessage::SaveSettingsOnAddToggled(true)));
     // The same Riot account arrives another way, such as an import, before the draft is saved.
     let mut existing = AccountProfile::new("Main", Shard::Na).expect("account");
     existing
@@ -108,7 +114,7 @@ fn an_account_added_while_its_capture_waits_saves_no_preset_and_keeps_the_error(
         .expect("identity");
     app.state.push_account(existing);
 
-    let _ = app.update(Message::ConfirmCapturedAccount);
+    let _ = app.update(Message::Login(LoginMessage::ConfirmCapturedAccount));
 
     assert_eq!(app.state.accounts.len(), 1);
     assert_eq!(app.settings_saving_account, None);
@@ -132,9 +138,13 @@ fn adding_an_account_leaves_its_settings_unless_asked() {
         Shard::Na,
     );
 
-    let _ = app.update(Message::CurrentAccountCaptureFinished(Ok(draft)));
-    let _ = app.update(Message::SaveSettingsOnAddToggled(false));
-    let _ = app.update(Message::ConfirmCapturedAccount);
+    let _ = app.update(Message::Login(LoginMessage::CurrentAccountCaptureFinished(
+        Ok(draft),
+    )));
+    let _ = app.update(Message::Login(LoginMessage::SaveSettingsOnAddToggled(
+        false,
+    )));
+    let _ = app.update(Message::Login(LoginMessage::ConfirmCapturedAccount));
 
     assert_eq!(app.state.accounts.len(), 1);
     assert_eq!(app.settings_saving_account, None);
@@ -147,7 +157,7 @@ fn confirming_without_a_draft_saves_no_settings() {
     app.state.select_account(account_id);
     app.login.save_settings_on_add = true;
 
-    let _ = app.update(Message::ConfirmCapturedAccount);
+    let _ = app.update(Message::Login(LoginMessage::ConfirmCapturedAccount));
 
     assert_eq!(app.settings_saving_account, None);
 }

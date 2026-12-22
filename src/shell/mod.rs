@@ -15,16 +15,17 @@ use ::accounts::profile::AccountProfile;
 
 use crate::accounts::details::{AccountAvailability, Busy};
 use crate::live_match::data::{MatchPhase, indicator_detail};
+use crate::login::LoginMessage;
+use crate::login::capture::{LoginCapture, LoginCaptureTarget};
 use crate::widgets::theme::{self, button, text};
 use crate::widgets::{
     account_avatar, anchored_popover, anchored_popover_above, balances_unavailable,
     currency_balance_display, spinner, wallet_skeleton,
 };
 use crate::{
-    AccountExportOutput, CapturedAccountDraft, ImageViewerImage, LoadoutTab, LoginCapture,
-    LoginCaptureTarget, MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange, PresetNamePrompt,
-    PresetNameTarget, PrimeApp, QuitAction, SettingsChange, StatusLaunchFailure, Tab,
-    UnavailableLaunchWarning,
+    AccountExportOutput, CapturedAccountDraft, ImageViewerImage, LoadoutTab,
+    MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange, PresetNamePrompt, PresetNameTarget,
+    PrimeApp, QuitAction, SettingsChange, StatusLaunchFailure, Tab, UnavailableLaunchWarning,
 };
 use crate::{Dialog, StatusKind, appear_progress, status_bar_visible, status_spinner_active};
 
@@ -529,7 +530,7 @@ impl PrimeApp {
             .push(menu_action(
                 theme::Icon::Plus,
                 "Add account",
-                Message::AddAccount,
+                Message::Login(LoginMessage::AddAccount),
             ))
             .push(menu_action(
                 theme::Icon::Settings2,
@@ -1480,12 +1481,15 @@ fn add_account_prompt_overlay(valorant_running: bool) -> Element<'static, Messag
         Some("Prime needs a clean Riot Client to capture a new login.".to_string()),
         Some(body),
         vec![
-            dialog_button("Cancel", Some(Message::CancelAddAccountCapture)),
+            dialog_button(
+                "Cancel",
+                Some(Message::Login(LoginMessage::CancelAddAccountCapture)),
+            ),
             dialog_action(
                 theme::Icon::ArrowRight,
                 "Continue",
                 theme::primary_button_style,
-                Some(Message::ConfirmAddAccountCapture),
+                Some(Message::Login(LoginMessage::ConfirmAddAccountCapture)),
             ),
         ],
     )
@@ -1594,7 +1598,7 @@ fn login_capture_overlay<'a>(app: &'a PrimeApp, capture: &'a LoginCapture) -> El
             // Cancelling only works once Riot Client is open and the wait has started.
             dialog_button(
                 "Cancel",
-                riot_client_open.then_some(Message::CancelLoginCapture),
+                riot_client_open.then_some(Message::Login(LoginMessage::CancelLoginCapture)),
             ),
             // The running step already spins, so the footer only says what Prime is doing.
             container(
@@ -1778,8 +1782,8 @@ fn captured_account_overlay<'a>(
         dialog_field(
             "Display name",
             theme::text_input("Display name", &app.login.new_display_name)
-                .on_input(Message::NewDisplayNameChanged)
-                .on_submit(Message::ConfirmCapturedAccount),
+                .on_input(|value| Message::Login(LoginMessage::NewDisplayNameChanged(value)))
+                .on_submit(Message::Login(LoginMessage::ConfirmCapturedAccount)),
             Some("Shown in Prime only."),
         )
     ];
@@ -1795,13 +1799,16 @@ fn captured_account_overlay<'a>(
         ),
         Some(body),
         vec![
-            dialog_button("Cancel", Some(Message::CancelCapturedAccount)),
+            dialog_button(
+                "Cancel",
+                Some(Message::Login(LoginMessage::CancelCapturedAccount)),
+            ),
             dialog_action(
                 theme::Icon::Check,
                 "Save account",
                 theme::primary_button_style,
                 (!app.login.new_display_name.trim().is_empty())
-                    .then_some(Message::ConfirmCapturedAccount),
+                    .then_some(Message::Login(LoginMessage::ConfirmCapturedAccount)),
             ),
         ],
     )
@@ -1836,10 +1843,12 @@ fn import_account_prompt_overlay(app: &PrimeApp) -> Element<'_, Message> {
             });
 
     if !app.login.import_account_in_progress {
-        import_input = import_input.on_input(Message::ImportAccountInputChanged);
+        import_input = import_input
+            .on_input(|value| Message::Login(LoginMessage::ImportAccountInputChanged(value)));
 
         if import_ready {
-            import_input = import_input.on_submit(Message::ConfirmImportAccount);
+            import_input =
+                import_input.on_submit(Message::Login(LoginMessage::ConfirmImportAccount));
         }
     }
 
@@ -1852,7 +1861,8 @@ fn import_account_prompt_overlay(app: &PrimeApp) -> Element<'_, Message> {
         vec![
             dialog_button(
                 "Cancel",
-                (!app.login.import_account_in_progress).then_some(Message::CancelImportAccount),
+                (!app.login.import_account_in_progress)
+                    .then_some(Message::Login(LoginMessage::CancelImportAccount)),
             ),
             if app.login.import_account_in_progress {
                 button(
@@ -1878,7 +1888,7 @@ fn import_account_prompt_overlay(app: &PrimeApp) -> Element<'_, Message> {
                         "Import"
                     },
                     theme::primary_button_style,
-                    import_ready.then_some(Message::ConfirmImportAccount),
+                    import_ready.then_some(Message::Login(LoginMessage::ConfirmImportAccount)),
                 )
             },
         ],
@@ -1897,7 +1907,7 @@ fn export_account_prompt_overlay(export: &AccountExportOutput) -> Element<'_, Me
                 .wrapping(Wrapping::None),
             button(text("Copy").size(11).font(theme::SEMIBOLD_FONT))
                 .padding([4, 10])
-                .on_press(Message::CopyAccountExport)
+                .on_press(Message::Login(LoginMessage::CopyAccountExport))
         ]
         .spacing(8)
         .align_y(alignment::Vertical::Center),
@@ -1937,7 +1947,10 @@ fn export_account_prompt_overlay(export: &AccountExportOutput) -> Element<'_, Me
                 ),
             )
         ]),
-        vec![dialog_button("Close", Some(Message::CloseAccountExport))],
+        vec![dialog_button(
+            "Close",
+            Some(Message::Login(LoginMessage::CloseAccountExport)),
+        )],
     )
 }
 
@@ -2155,12 +2168,17 @@ fn recapture_prompt_overlay(
         )),
         Some(body),
         vec![
-            dialog_button("Cancel", Some(Message::CancelLauncherSessionLogin)),
+            dialog_button(
+                "Cancel",
+                Some(Message::Login(LoginMessage::CancelLauncherSessionLogin)),
+            ),
             dialog_action(
                 theme::Icon::ArrowRight,
                 "Continue",
                 theme::primary_button_style,
-                Some(Message::StartLauncherSessionLogin(account.id)),
+                Some(Message::Login(LoginMessage::StartLauncherSessionLogin(
+                    account.id,
+                ))),
             ),
         ],
     )

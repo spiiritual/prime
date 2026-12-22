@@ -144,7 +144,7 @@ fn only_the_escape_key_asks_to_close() {
 fn escape_closes_the_open_dialog() {
     let dir = tempdir().expect("temp dir");
     let mut app = test_app(dir.path());
-    let _ = app.update(Message::OpenImportAccount);
+    let _ = app.update(Message::Login(LoginMessage::OpenImportAccount));
 
     let _ = app.update(Message::EscapePressed);
 
@@ -156,15 +156,17 @@ fn a_dialog_starts_its_entrance_when_it_opens_or_replaces_another() {
     let dir = tempdir().expect("temp dir");
     let (mut app, main, _) = two_account_app(dir.path());
 
-    let _ = app.update(Message::OpenImportAccount);
+    let _ = app.update(Message::Login(LoginMessage::OpenImportAccount));
     let (dialog, opened) = app.dialog_opened.expect("import dialog");
     assert_eq!(dialog, crate::Dialog::ImportAccount);
 
     // Typing in the open dialog doesn't restart it.
-    let _ = app.update(Message::ImportAccountInputChanged("x".to_string()));
+    let _ = app.update(Message::Login(LoginMessage::ImportAccountInputChanged(
+        "x".to_string(),
+    )));
     assert_eq!(app.dialog_opened, Some((dialog, opened)));
 
-    let _ = app.update(Message::CancelImportAccount);
+    let _ = app.update(Message::Login(LoginMessage::CancelImportAccount));
     assert_eq!(app.dialog_opened, None);
 
     let _ = app.update(Message::RequestDeleteAccount(main.id));
@@ -209,10 +211,10 @@ fn an_entrance_eases_out_over_its_duration() {
 fn a_closing_dialog_fades_its_backdrop_out() {
     let dir = tempdir().expect("temp dir");
     let mut app = test_app(dir.path());
-    let _ = app.update(Message::OpenImportAccount);
+    let _ = app.update(Message::Login(LoginMessage::OpenImportAccount));
     assert_eq!(crate::closing_scrim(&app), None);
 
-    let _ = app.update(Message::CancelImportAccount);
+    let _ = app.update(Message::Login(LoginMessage::CancelImportAccount));
     let closed = app.dialog_closed_at.expect("closing");
     assert!(crate::appearing(&app));
 
@@ -226,7 +228,7 @@ fn a_closing_dialog_fades_its_backdrop_out() {
 
     // Opening another dialog ends the fade at once.
     app.now = closed;
-    let _ = app.update(Message::OpenImportAccount);
+    let _ = app.update(Message::Login(LoginMessage::OpenImportAccount));
     assert_eq!(crate::closing_scrim(&app), None);
 }
 
@@ -260,7 +262,7 @@ fn escape_closes_an_open_account_menu() {
 fn escape_does_not_close_an_import_that_is_running() {
     let dir = tempdir().expect("temp dir");
     let mut app = test_app(dir.path());
-    let _ = app.update(Message::OpenImportAccount);
+    let _ = app.update(Message::Login(LoginMessage::OpenImportAccount));
     app.login.import_account_in_progress = true;
 
     let _ = app.update(Message::EscapePressed);
@@ -272,7 +274,7 @@ fn escape_does_not_close_an_import_that_is_running() {
 fn escape_cancels_a_login_capture_only_once_it_is_waiting() {
     let dir = tempdir().expect("temp dir");
     let mut app = test_app(dir.path());
-    let target = crate::LoginCaptureTarget::NewAccount(AccountId::new());
+    let target = crate::login::capture::LoginCaptureTarget::NewAccount(AccountId::new());
     preparing_login_capture(&mut app, target);
     let _ = app.update(Message::EscapePressed);
     assert!(app.login.login_capture.is_some());
@@ -320,15 +322,15 @@ fn a_dialog_that_opens_is_its_own_feedback_without_a_toast() {
     let dir = tempdir().expect("temp dir");
     let (mut app, first, _) = two_account_app(dir.path());
 
-    let _ = app.update(Message::AddAccount);
+    let _ = app.update(Message::Login(LoginMessage::AddAccount));
     assert!(app.login.show_add_account_prompt);
     assert!(!status_bar_visible(&app));
-    let _ = app.update(Message::CancelAddAccountCapture);
+    let _ = app.update(Message::Login(LoginMessage::CancelAddAccountCapture));
 
-    let _ = app.update(Message::RequestExportAccount(first.id));
-    let _ = app.update(Message::AccountExportPrepared(Ok(
+    let _ = app.update(Message::Login(LoginMessage::RequestExportAccount(first.id)));
+    let _ = app.update(Message::Login(LoginMessage::AccountExportPrepared(Ok(
         crate::AccountExportOutput::new(first.id, "Main".to_string(), "payload".to_string()),
-    )));
+    ))));
     assert!(app.login.exported_account.is_some());
     assert!(!status_bar_visible(&app));
 }

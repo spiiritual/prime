@@ -11,6 +11,7 @@ use super::view::{
     export_logs_button, hovered, live_match_weapon_controls, short_path, update_controls,
 };
 use crate::app_data::{format_bytes, typed_riot_client_path};
+use crate::login::LoginMessage;
 use crate::shell::{presence_label, presence_mark};
 use crate::widgets::card_style;
 use crate::widgets::theme::{self, Icon, button, text};
@@ -512,7 +513,7 @@ fn token_import_controls(app: &PrimeApp) -> Element<'_, Message> {
     .font(theme::MONO_FONT)
     .line_height(theme::MONO_LINE_HEIGHT)
     .size(12)
-    .on_input(Message::RedirectChanged);
+    .on_input(|value| Message::Login(LoginMessage::RedirectChanged(value)));
 
     let account = app.state.selected_account();
     let note = match account {
@@ -538,7 +539,7 @@ fn token_import_controls(app: &PrimeApp) -> Element<'_, Message> {
             button(text("Import token").size(13).font(theme::SEMIBOLD_FONT))
                 .padding([8, 14])
                 .style(theme::primary_button_style)
-                .on_press_maybe(can_import.then_some(Message::ImportRedirect))
+                .on_press_maybe(can_import.then_some(Message::Login(LoginMessage::ImportRedirect)))
         ]
         .spacing(12)
         .align_y(alignment::Vertical::Center)

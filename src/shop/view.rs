@@ -2,6 +2,7 @@ use iced::widget::text::Wrapping;
 use iced::widget::{Row, column, container, row, space, stack};
 use iced::{Color, Element, Length, Padding, alignment};
 
+use crate::login::LoginMessage;
 use crate::shop::data::{
     AccessoryKind, BundleItem, BundleItemDisplay, OfferPrice, RarityTier, StoreAccessoryDisplay,
     StoreBundleDisplay, StoreOfferDisplay, StoreSummary, format_countdown, format_time_left,
@@ -772,7 +773,9 @@ fn load_error(app: &PrimeApp) -> Element<'_, Message> {
                 .padding([9, 16])
                 .on_press_maybe(
                     (!app.login.launcher_capture_in_progress && !app.launch_in_progress())
-                        .then_some(Message::RequestLauncherSessionLogin(account.id)),
+                        .then_some(Message::Login(LoginMessage::RequestLauncherSessionLogin(
+                            account.id,
+                        ))),
                 )
                 .into(),
         );

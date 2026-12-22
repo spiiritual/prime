@@ -9,17 +9,11 @@ use std::path::Path;
 use ::accounts::loading::load_accounts;
 use ::accounts::profile::{AccountPenaltyStatus, AccountProfile, CompetitiveRank};
 use ::accounts::storage::{AccountRepository, StoredState};
-use ::accounts::transfer::{export_account, import_account};
-use ::login::capture::{
-    finish_account_capture, finish_verified_launcher_session_login, prepare_login_capture,
-    start_current_account_capture,
-};
-use ::login::files::{
-    CapturedLauncherSession, adopt_launcher_session_backup, remove_launcher_session_backup,
-};
+use ::accounts::transfer::{ImportedAccount, export_account, import_account};
+use ::login::files::remove_launcher_session_backup;
 use ::login::requests::{RedirectTokens, parse_redirect_tokens};
-use ::login::switch::{PreviousAccountSync, launch_account};
-use ::login::{AccountId, AuthSession, LauncherSessionBackup};
+use ::login::switch::launch_account;
+use ::login::{AccountId, AuthSession};
 
 use crate::accounts::details::{
     AccountActivityCheck, AccountAvailability, AccountRankResult, ActivityDetail,
@@ -30,7 +24,7 @@ use crate::aim_trainer::{AimMessage, AimPhase, AimTrainerTab};
 use crate::app_data::{cache_account_api_context, typed_riot_client_path};
 use crate::live_match::data::{LiveMatchError, fetch_live_match, pick_shown_weapon, shown_weapons};
 use crate::loadout::data::fetch_loadout;
-use crate::login::LoginUi;
+use crate::login::{LoginMessage, LoginUi};
 use crate::presets::data::{
     apply_game_settings_profile, delete_game_settings_profile, load_game_settings_profiles,
     rename_game_settings_profile, restore_original_game_settings, save_game_settings_profile,
@@ -40,11 +34,10 @@ use crate::widgets::image_assets::{
     cache_player_card_art, cache_rank_icons, fetch_current_client_version,
 };
 use crate::{
-    AccountsTab, AppUpdateStatus, ImageViewerImage, ImageViewerSource, LoadoutTab, LoginCapture,
-    LoginCaptureTarget, MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange,
-    PendingSettingsCheck, PresetNamePrompt, PresetNameTarget, PrimeApp, QuitAction, SettingsChange,
-    SettingsPage, Status, StatusKind, Tab, TabScrollOffsets, ViewRequest,
-    background_refresh_active,
+    AccountExportOutput, AccountsTab, AppUpdateStatus, ImageViewerImage, ImageViewerSource,
+    LoadoutTab, MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange, PendingSettingsCheck,
+    PresetNamePrompt, PresetNameTarget, PrimeApp, QuitAction, SettingsChange, SettingsPage, Status,
+    StatusKind, Tab, TabScrollOffsets, ViewRequest, background_refresh_active,
 };
 
 impl PrimeApp {
@@ -165,26 +158,6 @@ impl PrimeApp {
         (app, task)
     }
 
-    /// Debug builds only: `PRIME_PREVIEW_LOGIN_CAPTURE=1` opens the add-account dialog at its first
-    /// step and `=2` at its second, with nothing running, so its look can be checked without
-    /// touching Riot Client.
-    #[cfg(debug_assertions)]
-    fn preview_login_capture(&mut self) {
-        let wait = match std::env::var("PRIME_PREVIEW_LOGIN_CAPTURE").as_deref() {
-            Ok("1") => None,
-            // Nothing runs behind the handle, so Cancel only closes the dialog.
-            Ok("2") => Some(Task::<Message>::none().abortable().1),
-            _ => return,
-        };
-        let target = LoginCaptureTarget::NewAccount(AccountId::new());
-        self.login.launcher_capture_in_progress = true;
-        self.login.launcher_capture_kind = Some(target.kind());
-        self.login.login_capture = Some(LoginCapture {
-            wait,
-            ..LoginCapture::new(target)
-        });
-    }
-
     pub(super) fn update(&mut self, message: Message) -> Task<Message> {
         let task = self.handle_message(message);
 
@@ -277,22 +250,22 @@ impl PrimeApp {
         } else if self.confirm_quit.is_some() {
             Message::CancelQuit
         } else if self.login.show_add_account_prompt {
-            Message::CancelAddAccountCapture
+            Message::Login(LoginMessage::CancelAddAccountCapture)
         } else if let Some(capture) = &self.login.login_capture {
             // Like the dialog's Cancel, only once Riot Client is open and waiting for a sign-in.
             capture.wait.as_ref()?;
-            Message::CancelLoginCapture
+            Message::Login(LoginMessage::CancelLoginCapture)
         } else if self.login.pending_account.is_some() {
             // Cancelling throws the captured login away, so it takes the button, not a stray key.
             return None;
         } else if self.login.show_import_account_prompt {
-            Message::CancelImportAccount
+            Message::Login(LoginMessage::CancelImportAccount)
         } else if self.login.exported_account.is_some() {
-            Message::CloseAccountExport
+            Message::Login(LoginMessage::CloseAccountExport)
         } else if self.confirm_delete_account.is_some() {
             Message::CancelDeleteAccount
         } else if self.login.confirm_recapture_account.is_some() {
-            Message::CancelLauncherSessionLogin
+            Message::Login(LoginMessage::CancelLauncherSessionLogin)
         } else if self.confirm_settings_change.is_some() {
             Message::CancelSettingsChange
         } else if self.confirm_delete_settings_profile.is_some() {
@@ -356,7 +329,7 @@ impl PrimeApp {
 
     /// Ends a progress toast whose result shows on screen by itself. Anything else, such as an
     /// error, stays.
-    fn clear_progress_status(&mut self) {
+    pub(crate) fn clear_progress_status(&mut self) {
         if self.status.kind == StatusKind::Progress && !self.progress_pinned() {
             self.status = Status::default();
         }
@@ -378,7 +351,7 @@ impl PrimeApp {
         }
     }
 
-    fn handle_message(&mut self, message: Message) -> Task<Message> {
+    pub(crate) fn handle_message(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Loaded(result) => {
                 match result {
@@ -441,6 +414,7 @@ impl PrimeApp {
                 ])
             }
             Message::Aim(message) => self.update_aim(message),
+            Message::Login(message) => self.update_login(message),
             Message::AccountsTabSelected(tab) => {
                 self.active_accounts_tab = tab;
                 self.close_account_surfaces();
@@ -491,168 +465,6 @@ impl PrimeApp {
                 self.clear_progress_status();
                 Task::batch([self.save_task(), self.load_account_tab(id)])
             }
-            Message::NewDisplayNameChanged(value) => {
-                self.login.new_display_name = value;
-                Task::none()
-            }
-            Message::SaveSettingsOnAddToggled(save) => {
-                self.login.save_settings_on_add = save;
-                Task::none()
-            }
-            Message::AddAccount => {
-                if self.login_capture_blocked() {
-                    return Task::none();
-                }
-
-                self.close_account_surfaces();
-                self.login.show_add_account_prompt = true;
-
-                check_capture_prompt_game_task()
-            }
-            Message::AddCurrentAccount => {
-                if self.login_capture_blocked() {
-                    return Task::none();
-                }
-
-                let account_id = AccountId::new();
-                let backup_root = self.repo.launcher_backups_dir();
-                let discarded = self.discard_pending_account();
-                self.close_account_surfaces();
-                self.login.new_display_name.clear();
-                self.set_status(Status::progress(if discarded {
-                    "Discarded the unsaved captured account; capturing the Riot account currently signed in"
-                } else {
-                    "Capturing the Riot account currently signed in"
-                }));
-                self.login.launcher_capture_in_progress = true;
-                self.login.launcher_capture_kind = Some(crate::LauncherCaptureKind::Current);
-
-                Task::perform(
-                    async move { start_current_account_capture(account_id, backup_root).await },
-                    Message::CurrentAccountCaptureFinished,
-                )
-            }
-            Message::ConfirmAddAccountCapture => {
-                if self.login_capture_blocked() {
-                    return Task::none();
-                }
-
-                // The sign-in dialog shows what's happening, so the only toast is for a loss.
-                let discarded = self.discard_pending_account();
-                if discarded {
-                    self.set_status(Status::warning("Discarded the unsaved captured account"));
-                }
-                self.close_account_surfaces();
-                self.login.new_display_name.clear();
-                self.start_login_capture(LoginCaptureTarget::NewAccount(AccountId::new()))
-            }
-            Message::LoginCapturePrepared { target, result } => {
-                self.handle_login_capture_prepared(target, result)
-            }
-            Message::CancelLoginCapture => self.cancel_login_capture(),
-            Message::CapturePromptGameChecked(valorant_running) => {
-                self.login.capture_prompt_valorant_running = valorant_running
-                    && (self.login.show_add_account_prompt
-                        || self.login.confirm_recapture_account.is_some());
-                Task::none()
-            }
-            Message::CancelAddAccountCapture => {
-                self.login.show_add_account_prompt = false;
-                self.login.capture_prompt_valorant_running = false;
-                Task::none()
-            }
-            Message::AccountCaptureFinished(result) => {
-                let slot = result.as_ref().ok().map(|draft| draft.account_id);
-                if !self.finish_login_capture(slot) {
-                    return Task::none();
-                }
-
-                match result {
-                    Ok(draft) => {
-                        self.login.new_display_name = draft
-                            .game_name
-                            .clone()
-                            .unwrap_or_else(|| "New account".to_string());
-                        // The confirm dialog opens, so the capture's progress toast ends.
-                        self.clear_progress_status();
-                        self.login.pending_account = Some(draft);
-                        Task::batch([
-                            self.show_accounts_tab_top(),
-                            alert_and_focus_latest_window(),
-                        ])
-                    }
-                    Err(error) => {
-                        self.set_status(Status::error(format!("Could not add account: {error}")));
-                        Task::none()
-                    }
-                }
-            }
-            Message::CurrentAccountCaptureFinished(result) => {
-                self.login.launcher_capture_in_progress = false;
-                self.login.launcher_capture_kind = None;
-
-                match result {
-                    Ok(draft) => {
-                        if let Some(existing_id) =
-                            self.state
-                                .accounts
-                                .iter()
-                                .find(|account| {
-                                    account.puuid.as_ref().is_some_and(|puuid| {
-                                        puuid.eq_ignore_ascii_case(&draft.puuid)
-                                    })
-                                })
-                                .map(|account| account.id)
-                        {
-                            return Task::batch([
-                                self.update_existing_captured_account(existing_id, draft),
-                                alert_and_focus_latest_window(),
-                            ]);
-                        }
-
-                        self.login.new_display_name = draft
-                            .game_name
-                            .clone()
-                            .unwrap_or_else(|| "New account".to_string());
-                        self.clear_progress_status();
-                        self.login.pending_account = Some(draft);
-                        Task::batch([
-                            self.show_accounts_tab_top(),
-                            alert_and_focus_latest_window(),
-                        ])
-                    }
-                    Err(error) => {
-                        self.set_status(Status::error(format!(
-                            "Could not add current account: {error}"
-                        )));
-                        Task::none()
-                    }
-                }
-            }
-            Message::ConfirmCapturedAccount => self.confirm_captured_account(),
-            Message::CancelCapturedAccount => {
-                let Some(draft) = self.login.pending_account.as_ref() else {
-                    self.set_status(Status::error(
-                        "No captured account is waiting to be discarded",
-                    ));
-                    return Task::none();
-                };
-
-                if let Err(error) = remove_launcher_session_backup(
-                    self.repo.launcher_backups_dir(),
-                    draft.account_id,
-                ) {
-                    self.set_status(Status::error(format!(
-                        "Could not discard captured account session: {error}"
-                    )));
-                    return Task::none();
-                }
-
-                self.login.pending_account = None;
-                self.close_account_surfaces();
-                self.login.new_display_name.clear();
-                Task::none()
-            }
             Message::ToggleAccountMenu(id) => {
                 self.confirm_delete_account = None;
                 self.account_switcher_open = false;
@@ -664,184 +476,6 @@ impl PrimeApp {
                     };
                 } else {
                     self.open_account_menu = None;
-                }
-
-                Task::none()
-            }
-            Message::RequestExportAccount(id) => {
-                if self.account_export_in_progress {
-                    return Task::none();
-                }
-                let Some(account) = self
-                    .state
-                    .accounts
-                    .iter()
-                    .find(|account| account.id == id)
-                    .cloned()
-                else {
-                    self.open_account_menu = None;
-                    self.account_switcher_open = false;
-                    self.set_status(Status::error("Account profile no longer exists"));
-                    return Task::none();
-                };
-
-                let account_id = account.id;
-                let display_name = account.display_name.clone();
-                let summary = account.summary();
-                self.close_account_surfaces();
-                self.set_status(Status::progress(format!("Exporting {summary}")));
-                self.account_export_in_progress = true;
-
-                Task::perform(
-                    async move {
-                        export_account(&account)
-                            .map(|payload| {
-                                crate::AccountExportOutput::new(account_id, display_name, payload)
-                            })
-                            .map_err(|error| error.to_string())
-                    },
-                    Message::AccountExportPrepared,
-                )
-            }
-            Message::AccountExportPrepared(result) => {
-                self.account_export_in_progress = false;
-                match result {
-                    Ok(export) => {
-                        // The export dialog is the result.
-                        self.clear_progress_status();
-                        self.login.exported_account = Some(export);
-                    }
-                    Err(error) => {
-                        self.set_status(Status::error(format!(
-                            "Could not export account: {error}"
-                        )));
-                    }
-                }
-
-                Task::none()
-            }
-            Message::CopyAccountExport => {
-                let Some(export) = &self.login.exported_account else {
-                    self.set_status(Status::error(
-                        "Could not export account: no export is ready",
-                    ));
-                    return Task::none();
-                };
-
-                let display_name = export.display_name.clone();
-                let payload = export.payload.clone();
-                Task::perform(
-                    async move {
-                        tokio::task::spawn_blocking(move || copy_secret_text(&payload))
-                            .await
-                            .map_err(|error| error.to_string())?
-                            .map_err(|error| error.to_string())
-                    },
-                    move |result| Message::AccountExportCopied(display_name.clone(), result),
-                )
-            }
-            Message::AccountExportCopied(display_name, result) => {
-                self.set_status(match result {
-                    Ok(()) => Status::success(format!(
-                        "Copied account export for {display_name}; it is kept out of clipboard history"
-                    )),
-                    Err(error) => Status::error(format!("Could not copy account export: {error}")),
-                });
-                Task::none()
-            }
-            Message::CloseAccountExport => {
-                self.login.exported_account = None;
-                Task::none()
-            }
-            Message::OpenImportAccount => {
-                self.close_account_surfaces();
-                self.login.show_import_account_prompt = true;
-                Task::none()
-            }
-            Message::ImportAccountInputChanged(value) => {
-                if self.login.import_account_in_progress {
-                    return Task::none();
-                }
-
-                self.login.import_account_input = value;
-                Task::none()
-            }
-            Message::CancelImportAccount => {
-                if self.login.import_account_in_progress {
-                    self.set_status(Status::progress("Importing account"));
-                    return Task::none();
-                }
-
-                self.login.show_import_account_prompt = false;
-                self.login.import_account_input.clear();
-                Task::none()
-            }
-            Message::ConfirmImportAccount => {
-                if self.login.import_account_in_progress || self.update_blocks_new_work() {
-                    return Task::none();
-                }
-
-                if self.login.import_account_input.trim().is_empty() {
-                    self.set_status(Status::error(
-                        "Could not import account: paste an account export first",
-                    ));
-                    return Task::none();
-                }
-
-                let input = self.login.import_account_input.clone();
-                let backup_root = self.repo.launcher_backups_dir();
-                let existing_accounts = self.state.accounts.clone();
-
-                self.login.import_account_in_progress = true;
-                self.set_status(Status::progress("Importing account"));
-
-                Task::perform(
-                    async move {
-                        import_account(&input, backup_root, &existing_accounts)
-                            .map_err(|error| error.to_string())
-                    },
-                    Message::AccountImported,
-                )
-            }
-            Message::AccountImported(result) => {
-                self.login.import_account_in_progress = false;
-
-                match result {
-                    Ok(imported) => {
-                        let account_id = imported.account.id;
-                        let summary = imported.account.summary();
-                        let id_note = if imported.id_changed {
-                            " with a new local ID"
-                        } else {
-                            ""
-                        };
-
-                        if self
-                            .state
-                            .accounts
-                            .iter()
-                            .any(|account| account.id == account_id)
-                        {
-                            self.set_status(Status::error(
-                                "Could not import account: imported account ID already exists",
-                            ));
-                            return Task::none();
-                        }
-
-                        self.state.push_account(imported.account);
-                        self.account_availability.remove(&account_id);
-                        self.state.select_account(account_id);
-                        self.login.show_import_account_prompt = false;
-                        self.login.import_account_input.clear();
-                        self.clear_selected_account_views();
-                        self.set_status(Status::success(format!("Imported {summary}{id_note}")));
-                        return Task::batch([self.save_task(), self.load_account_tab(account_id)]);
-                    }
-                    Err(error) => {
-                        self.set_status(Status::error(format!(
-                            "Could not import account: {error}"
-                        )));
-                    }
                 }
 
                 Task::none()
@@ -908,10 +542,6 @@ impl PrimeApp {
                 self.set_status(Status::success(format!("Deleted {}", account.summary())));
                 self.save_task()
             }
-            Message::RedirectChanged(value) => {
-                self.login.redirect_input = value;
-                Task::none()
-            }
             Message::ClientVersionChanged(value) => {
                 self.client_version_input = value;
                 Task::none()
@@ -971,108 +601,6 @@ impl PrimeApp {
                         )
                     }
                 }
-            }
-            Message::ImportRedirect => {
-                let Some(account) = self.state.selected_account_mut() else {
-                    self.account_switcher_open = false;
-                    self.set_status(Status::error("Select an account before importing a token"));
-                    return Task::none();
-                };
-
-                match parse_redirect_tokens(&self.login.redirect_input)
-                    .map_err(|error| error.to_string())
-                    .and_then(|tokens| redirect_session_for_account(account, tokens))
-                {
-                    Ok(session) => {
-                        let account_id = account.id;
-                        let summary = account.summary();
-                        account.session = Some(session);
-                        self.login.redirect_input.clear();
-                        self.set_status(Status::success(format!(
-                            "Imported Riot redirect token for {summary}"
-                        )));
-                        Task::batch([self.save_task(), self.load_account_tab(account_id)])
-                    }
-                    Err(error) => {
-                        self.set_status(Status::error(format!(
-                            "Could not import redirect token: {error}"
-                        )));
-                        Task::none()
-                    }
-                }
-            }
-            Message::RequestLauncherSessionLogin(account_id) => {
-                if self.login_capture_blocked() {
-                    return Task::none();
-                }
-
-                self.close_account_surfaces();
-
-                if self
-                    .state
-                    .accounts
-                    .iter()
-                    .any(|account| account.id == account_id)
-                {
-                    self.login.confirm_recapture_account = Some(account_id);
-                    check_capture_prompt_game_task()
-                } else {
-                    self.set_status(Status::error("Account profile no longer exists"));
-                    Task::none()
-                }
-            }
-            Message::CancelLauncherSessionLogin => {
-                self.login.confirm_recapture_account = None;
-                self.login.capture_prompt_valorant_running = false;
-                Task::none()
-            }
-            Message::StartLauncherSessionLogin(account_id) => {
-                self.login.confirm_recapture_account = None;
-                self.login.capture_prompt_valorant_running = false;
-
-                if self.login_capture_blocked() {
-                    return Task::none();
-                }
-
-                if !self
-                    .state
-                    .accounts
-                    .iter()
-                    .any(|account| account.id == account_id)
-                {
-                    self.open_account_menu = None;
-                    self.account_switcher_open = false;
-                    self.set_status(Status::error("Account profile no longer exists"));
-                    return Task::none();
-                }
-
-                // The sign-in dialog shows what's happening, so no toast.
-                self.close_account_surfaces();
-                // Capture into a separate slot so the account's working backup is only replaced
-                // after the login is confirmed to belong to this account.
-                self.start_login_capture(LoginCaptureTarget::Existing {
-                    account_id,
-                    staging_id: AccountId::new(),
-                })
-            }
-            Message::LauncherSessionLoginStarted(account_id, result) => {
-                let slot = result.as_ref().ok().map(|captured| captured.account_id);
-                if !self.finish_login_capture(slot) {
-                    return Task::none();
-                }
-
-                // The user is signing in to Riot Client, so bring Prime back with the result.
-                let stored = match result {
-                    Ok(captured) => self.store_captured_launcher_session(account_id, captured),
-                    Err(error) => {
-                        self.set_status(Status::error(format!(
-                            "Could not complete launcher session login: {error}"
-                        )));
-                        Task::none()
-                    }
-                };
-
-                Task::batch([stored, alert_and_focus_latest_window()])
             }
             Message::RefreshProfileIdentity(account_id) => {
                 let Some(account) = self
@@ -2615,30 +2143,6 @@ impl PrimeApp {
                     Message::RiotClientChecked,
                 )
             }
-            Message::LoginCaptureSignInTick => {
-                if self
-                    .login
-                    .login_capture
-                    .as_ref()
-                    .is_none_or(|capture| capture.wait.is_none())
-                {
-                    return Task::none();
-                }
-                Task::perform(
-                    ::login::riot_client::riot_client_signed_in(),
-                    Message::LoginCaptureSignInChecked,
-                )
-            }
-            Message::LoginCaptureSignInChecked(signed_in) => {
-                if let Some(capture) = &mut self.login.login_capture {
-                    capture.signed_in_checks = if signed_in {
-                        capture.signed_in_checks.saturating_add(1)
-                    } else {
-                        0
-                    };
-                }
-                Task::none()
-            }
             Message::RiotClientChecked(riot_client_running) => {
                 self.riot_client_checking = false;
                 // Riot Client closed, so nothing will connect through this proxy again. During a
@@ -3151,7 +2655,7 @@ impl PrimeApp {
             .filter(|availability| !matches!(availability, AccountAvailability::Unknown { .. }))
     }
 
-    fn close_account_surfaces(&mut self) {
+    pub(crate) fn close_account_surfaces(&mut self) {
         self.account_switcher_open = false;
         self.status_menu_open = false;
         self.close_account_action_surfaces();
@@ -3159,7 +2663,7 @@ impl PrimeApp {
 
     /// Clears Shop and Loadout, and stops treating loads already in flight as current; their
     /// replies only cache the session they obtained.
-    fn clear_selected_account_views(&mut self) {
+    pub(crate) fn clear_selected_account_views(&mut self) {
         // Their loads won't report back, so their progress would never end.
         self.clear_progress_status();
         self.store_summary = None;
@@ -3177,7 +2681,7 @@ impl PrimeApp {
     /// Loads the active tab after one account changed (selected, added, imported, re-captured or
     /// refreshed). On the Accounts tab only that account is refreshed, quietly, so the message
     /// about the change stays on screen; the periodic availability check covers the rest.
-    fn load_account_tab(&mut self, account_id: AccountId) -> Task<Message> {
+    pub(crate) fn load_account_tab(&mut self, account_id: AccountId) -> Task<Message> {
         if self.active_tab != Tab::Accounts {
             return self.load_active_tab();
         }
@@ -3626,38 +3130,6 @@ impl PrimeApp {
             .is_ok()
     }
 
-    /// Records the refreshed backup of the account that was signed in before a switch. Returns
-    /// whether anything changed and needs saving.
-    fn store_previous_account_backup(
-        &mut self,
-        previous: Option<(AccountId, LauncherSessionBackup)>,
-    ) -> bool {
-        let Some((account_id, backup)) = previous else {
-            return false;
-        };
-        let Some(account) = self
-            .state
-            .accounts
-            .iter_mut()
-            .find(|account| account.id == account_id)
-        else {
-            return false;
-        };
-
-        // Only accept it if the account still points at that slot; it may have been re-captured or
-        // removed while the launch ran.
-        if account
-            .launcher_session
-            .as_ref()
-            .is_none_or(|current| current.data_dir != backup.data_dir)
-        {
-            return false;
-        }
-
-        account.launcher_session = Some(backup);
-        true
-    }
-
     fn start_account_launch(&mut self, account: AccountProfile) -> Task<Message> {
         let id = account.id;
         let selection_changed = self.state.selected_account != Some(id);
@@ -3771,7 +3243,7 @@ impl PrimeApp {
         )
     }
 
-    fn image_cache_size_task(&self) -> Task<Message> {
+    pub(crate) fn image_cache_size_task(&self) -> Task<Message> {
         let cache = self.image_cache.clone();
 
         Task::perform(
@@ -3825,164 +3297,7 @@ impl PrimeApp {
         )
     }
 
-    fn confirm_captured_account(&mut self) -> Task<Message> {
-        let Some(draft) = self.login.pending_account.clone() else {
-            self.set_status(Status::error("No captured account is waiting to be saved"));
-            return Task::none();
-        };
-
-        if let Some(existing_id) = self
-            .state
-            .accounts
-            .iter()
-            .find(|account| {
-                account
-                    .puuid
-                    .as_ref()
-                    .is_some_and(|puuid| puuid.eq_ignore_ascii_case(&draft.puuid))
-            })
-            .map(|account| account.id)
-        {
-            return self.update_existing_captured_account(existing_id, draft);
-        }
-
-        match AccountProfile::new(self.login.new_display_name.clone(), draft.shard) {
-            Ok(mut account) => {
-                account.id = draft.account_id;
-                account.session = draft.session;
-
-                if let Err(error) = account.attach_launcher_session(draft.backup) {
-                    self.set_status(Status::error(format!("Captured account rejected: {error}")));
-                    return Task::none();
-                }
-
-                if let (Some(game_name), Some(tag_line)) = (draft.game_name, draft.tag_line)
-                    && let Err(error) =
-                        account.apply_riot_identity(draft.puuid, game_name, tag_line)
-                {
-                    self.set_status(Status::error(format!(
-                        "Captured identity rejected: {error}"
-                    )));
-                    return Task::none();
-                }
-
-                let added = format!("Added {}", account.summary());
-                self.set_status(Status::success(added.clone()));
-                self.state.push_account(account);
-                self.account_availability.remove(&draft.account_id);
-                self.state.select_account(draft.account_id);
-                self.clear_selected_account_views();
-                self.login.pending_account = None;
-                self.login.new_display_name.clear();
-                let saved =
-                    Task::batch([self.save_task(), self.load_account_tab(draft.account_id)]);
-                // Only a new account; a duplicate updates the existing one and adds nothing.
-                if self.login.save_settings_on_add {
-                    return Task::batch([
-                        saved,
-                        self.save_added_account_settings(draft.account_id, &added),
-                    ]);
-                }
-                return saved;
-            }
-            Err(error) => {
-                self.set_status(Status::error(error.to_string()));
-            }
-        }
-
-        Task::none()
-    }
-
-    /// Saves a just-added account's VALORANT settings as a profile, when that was asked for.
-    fn save_added_account_settings(&mut self, account_id: AccountId, added: &str) -> Task<Message> {
-        let name = self
-            .state
-            .accounts
-            .iter()
-            .find(|account| account.id == account_id)
-            .map(|account| default_preset_name(&account.display_name))
-            .unwrap_or_default();
-        let task = self.handle_message(Message::SaveSettingsPreset { account_id, name });
-
-        if self.settings_saving_account == Some(account_id) {
-            self.set_status(Status::progress(format!(
-                "{added}. Saving its VALORANT settings as a preset"
-            )));
-        } else {
-            self.set_status(Status::error(format!(
-                "{added}, but its VALORANT settings could not be saved while other settings work runs"
-            )));
-        }
-
-        task
-    }
-
-    fn update_existing_captured_account(
-        &mut self,
-        account_id: AccountId,
-        draft: ::login::capture::CapturedAccountDraft,
-    ) -> Task<Message> {
-        let backup = match adopt_launcher_session_backup(
-            self.repo.launcher_backups_dir(),
-            draft.account_id,
-            account_id,
-            draft.backup,
-        ) {
-            Ok(backup) => backup,
-            Err(error) => {
-                self.set_status(Status::error(format!("Captured account rejected: {error}")));
-                return Task::none();
-            }
-        };
-
-        let Some(account) = self
-            .state
-            .accounts
-            .iter_mut()
-            .find(|account| account.id == account_id)
-        else {
-            self.set_status(match remove_launcher_session_backup(
-                self.repo.launcher_backups_dir(),
-                draft.account_id,
-            ) {
-                Ok(()) => Status::error("Captured account, but the profile no longer exists"),
-                Err(error) => Status::error(format!(
-                    "Captured account, but the profile no longer exists and cleanup failed: {error}"
-                )),
-            });
-            return Task::none();
-        };
-
-        account.shard = draft.shard;
-        account.session = draft.session;
-
-        if let Err(error) = account.attach_launcher_session(backup) {
-            self.set_status(Status::error(format!("Captured account rejected: {error}")));
-            return Task::none();
-        }
-
-        if let (Some(game_name), Some(tag_line)) = (draft.game_name, draft.tag_line)
-            && let Err(error) = account.apply_riot_identity(draft.puuid, game_name, tag_line)
-        {
-            self.set_status(Status::error(format!(
-                "Captured identity rejected: {error}"
-            )));
-            return Task::none();
-        }
-
-        let summary = account.summary();
-        self.account_availability.remove(&account_id);
-        self.state.select_account(account_id);
-        self.login.pending_account = None;
-        self.login.new_display_name.clear();
-        self.clear_selected_account_views();
-        self.set_status(Status::error(format!(
-            "Duplicate account: Prime did not add a new profile because this Riot account is already in Prime; updated and selected {summary}"
-        )));
-        Task::batch([self.save_task(), self.load_account_tab(account_id)])
-    }
-
-    fn restore_active_tab_scroll_task(&self) -> Task<Message> {
+    pub(crate) fn restore_active_tab_scroll_task(&self) -> Task<Message> {
         operation::scroll_to(
             MAIN_PANEL_SCROLLABLE_ID,
             self.tab_scroll_offsets.get(self.active_tab),
@@ -4011,30 +3326,6 @@ impl PrimeApp {
         self.launch_in_progress() || self.login.launcher_capture_in_progress
     }
 
-    /// Login capture and launching both rewrite Riot Client's live login data, so only one may run.
-    /// Returns true (and explains why in the status) when a capture cannot start right now.
-    fn login_capture_blocked(&mut self) -> bool {
-        if self.update_blocks_new_work() {
-            return true;
-        }
-
-        if self.login.launcher_capture_in_progress {
-            self.set_status(Status::error(
-                "Launcher login capture is already in progress",
-            ));
-            return true;
-        }
-
-        if self.launch_in_progress() {
-            self.set_status(Status::error(
-                "Wait for VALORANT to finish launching before capturing a login",
-            ));
-            return true;
-        }
-
-        false
-    }
-
     /// Work that would be cut off if Prime exited to install an update, as a "wait for" phrase.
     pub(super) fn work_blocking_update(&self) -> Option<&'static str> {
         if self.launch_in_progress() {
@@ -4054,7 +3345,7 @@ impl PrimeApp {
 
     /// Prime exits to install a downloaded update, so work that exit would cut off doesn't start
     /// while one downloads. Returns true (and says why in the status) in that case.
-    fn update_blocks_new_work(&mut self) -> bool {
+    pub(crate) fn update_blocks_new_work(&mut self) -> bool {
         if matches!(
             self.app_update_status,
             AppUpdateStatus::Downloading(_) | AppUpdateStatus::Installing
@@ -4066,170 +3357,6 @@ impl PrimeApp {
         }
 
         false
-    }
-
-    /// Every saved account's launcher backup, so the account signed in to Riot Client can be
-    /// found and its live login saved before switching away from it.
-    fn saved_launcher_sessions(&self) -> Vec<(AccountId, LauncherSessionBackup)> {
-        self.state
-            .accounts
-            .iter()
-            .filter_map(|account| {
-                account
-                    .launcher_session
-                    .clone()
-                    .map(|backup| (account.id, backup))
-            })
-            .collect()
-    }
-
-    fn start_login_capture(&mut self, target: LoginCaptureTarget) -> Task<Message> {
-        let riot_client_path = self.state.riot_client_path.clone();
-        let saved_sessions = self.saved_launcher_sessions();
-        self.login.launcher_capture_in_progress = true;
-        self.login.launcher_capture_kind = Some(target.kind());
-        self.login.login_capture = Some(LoginCapture::new(target));
-
-        Task::perform(
-            prepare_login_capture(riot_client_path, saved_sessions),
-            move |result| Message::LoginCapturePrepared { target, result },
-        )
-    }
-
-    fn handle_login_capture_prepared(
-        &mut self,
-        target: LoginCaptureTarget,
-        result: Result<PreviousAccountSync, String>,
-    ) -> Task<Message> {
-        let save = match &result {
-            Ok(Ok(previous)) if self.store_previous_account_backup(previous.clone()) => {
-                self.save_task()
-            }
-            _ => Task::none(),
-        };
-
-        if self
-            .login
-            .login_capture
-            .as_ref()
-            .map(|capture| capture.target)
-            != Some(target)
-        {
-            return save;
-        }
-
-        let previous_sync_warning = match result {
-            Ok(previous_sync) => previous_sync.err(),
-            Err(error) => {
-                self.end_login_capture();
-                self.set_status(match target {
-                    LoginCaptureTarget::NewAccount(_) => {
-                        Status::error(format!("Could not add account: {error}"))
-                    }
-                    LoginCaptureTarget::Existing { .. } => Status::error(format!(
-                        "Could not complete launcher session login: {error}"
-                    )),
-                });
-                return save;
-            }
-        };
-
-        if let Some(warning) = previous_sync_warning {
-            self.set_status(Status::error(format!(
-                "Could not save the previously signed-in account's login: {warning}. Sign in to Riot Client with \u{201c}Stay signed in\u{201d} ticked to continue."
-            )));
-        }
-
-        let backup_root = self.repo.launcher_backups_dir();
-        let (wait, handle) = match target {
-            LoginCaptureTarget::NewAccount(account_id) => Task::perform(
-                finish_account_capture(account_id, backup_root),
-                Message::AccountCaptureFinished,
-            ),
-            LoginCaptureTarget::Existing {
-                account_id,
-                staging_id,
-            } => Task::perform(
-                finish_verified_launcher_session_login(staging_id, backup_root),
-                move |result| Message::LauncherSessionLoginStarted(account_id, result),
-            ),
-        }
-        .abortable();
-
-        if let Some(capture) = &mut self.login.login_capture {
-            capture.wait = Some(handle);
-        }
-
-        Task::batch([save, wait])
-    }
-
-    fn cancel_login_capture(&mut self) -> Task<Message> {
-        // Until the wait starts, Riot Client is still being closed and reopened, and cancelling
-        // would race that work.
-        let Some(handle) = self
-            .login
-            .login_capture
-            .as_ref()
-            .and_then(|capture| capture.wait.clone())
-        else {
-            return Task::none();
-        };
-        let Some(capture) = self.login.login_capture.take() else {
-            return Task::none();
-        };
-
-        handle.abort();
-        self.end_login_capture();
-        // The slot may already hold the new sign-in, which is a live login.
-        self.set_status(
-            match remove_launcher_session_backup(
-                self.repo.launcher_backups_dir(),
-                capture.target.slot_id(),
-            ) {
-                Ok(()) => Status::info("Canceled login capture. Riot Client was left open and signed out; launching an account from Prime signs it back in."),
-                Err(error) => Status::error(format!(
-                    "Canceled login capture, but could not remove its partial login backup: {error}"
-                )),
-            },
-        );
-        Task::none()
-    }
-
-    /// Ends the running add or re-capture when its result arrives. Returns false for a result
-    /// from a capture that was cancelled, removing any login it copied.
-    fn finish_login_capture(&mut self, slot: Option<AccountId>) -> bool {
-        let current_slot = self
-            .login
-            .login_capture
-            .as_ref()
-            .map(|capture| capture.target.slot_id());
-
-        if current_slot.is_none() || slot.is_some_and(|slot| Some(slot) != current_slot) {
-            if let Some(slot) = slot {
-                let _ = remove_launcher_session_backup(self.repo.launcher_backups_dir(), slot);
-            }
-            return false;
-        }
-
-        self.end_login_capture();
-        true
-    }
-
-    fn end_login_capture(&mut self) {
-        self.login.launcher_capture_in_progress = false;
-        self.login.launcher_capture_kind = None;
-        self.login.login_capture = None;
-    }
-
-    /// Drops an unsaved captured account and its backup folder, which holds a live login.
-    /// Returns whether there was one.
-    fn discard_pending_account(&mut self) -> bool {
-        let Some(draft) = self.login.pending_account.take() else {
-            return false;
-        };
-
-        let _ = remove_launcher_session_backup(self.repo.launcher_backups_dir(), draft.account_id);
-        true
     }
 
     /// Shows the top of the Accounts tab, where a captured account waits for confirmation.
@@ -4246,71 +3373,236 @@ impl PrimeApp {
         ])
     }
 
-    fn store_captured_launcher_session(
-        &mut self,
-        account_id: AccountId,
-        captured: CapturedLauncherSession,
-    ) -> Task<Message> {
-        let backup_root = self.repo.launcher_backups_dir();
-
-        if let Some(account) = self
+    pub(crate) fn request_export_account(&mut self, id: AccountId) -> Task<Message> {
+        if self.account_export_in_progress {
+            return Task::none();
+        }
+        let Some(account) = self
             .state
             .accounts
-            .iter_mut()
-            .find(|account| account.id == account_id)
-        {
-            let captured_puuid = captured.backup.puuid.clone();
-            let summary = account.summary();
+            .iter()
+            .find(|account| account.id == id)
+            .cloned()
+        else {
+            self.open_account_menu = None;
+            self.account_switcher_open = false;
+            self.set_status(Status::error("Account profile no longer exists"));
+            return Task::none();
+        };
 
-            if account
-                .puuid
-                .as_ref()
-                .is_some_and(|puuid| !puuid.eq_ignore_ascii_case(&captured_puuid))
-            {
-                let _ = remove_launcher_session_backup(&backup_root, captured.account_id);
-                self.set_status(Status::error(format!(
-                    "Signed in as a different Riot account; {summary} was not changed. Re-capture and sign in to {summary}."
-                )));
-                return Task::none();
+        let account_id = account.id;
+        let display_name = account.display_name.clone();
+        let summary = account.summary();
+        self.close_account_surfaces();
+        self.set_status(Status::progress(format!("Exporting {summary}")));
+        self.account_export_in_progress = true;
+
+        Task::perform(
+            async move {
+                export_account(&account)
+                    .map(|payload| AccountExportOutput::new(account_id, display_name, payload))
+                    .map_err(|error| error.to_string())
+            },
+            |value| Message::Login(LoginMessage::AccountExportPrepared(value)),
+        )
+    }
+
+    pub(crate) fn account_export_prepared(
+        &mut self,
+        result: Result<AccountExportOutput, String>,
+    ) -> Task<Message> {
+        self.account_export_in_progress = false;
+        match result {
+            Ok(export) => {
+                // The export dialog is the result.
+                self.clear_progress_status();
+                self.login.exported_account = Some(export);
             }
-
-            let backup = match adopt_launcher_session_backup(
-                &backup_root,
-                captured.account_id,
-                account_id,
-                captured.backup,
-            ) {
-                Ok(backup) => backup,
-                Err(error) => {
-                    let _ = remove_launcher_session_backup(&backup_root, captured.account_id);
-                    self.set_status(Status::error(format!(
-                        "Could not save the captured login for {summary}: {error}"
-                    )));
-                    return Task::none();
-                }
-            };
-
-            if let Err(error) = account.attach_launcher_session(backup) {
-                self.set_status(Status::error(format!("Launcher session rejected: {error}")));
-                return Task::none();
+            Err(error) => {
+                self.set_status(Status::error(format!("Could not export account: {error}")));
             }
-
-            self.set_status(Status::success(format!(
-                "Captured launcher session for {summary} ({captured_puuid})"
-            )));
-            return Task::batch([self.save_task(), self.load_account_tab(account_id)]);
         }
 
-        self.set_status(match remove_launcher_session_backup(
-            self.repo.launcher_backups_dir(),
-            captured.account_id,
-        ) {
-            Ok(()) => Status::error("Captured launcher session, but the profile no longer exists"),
-            Err(error) => Status::error(format!(
-                "Captured launcher session, but the profile no longer exists and cleanup failed: {error}"
+        Task::none()
+    }
+
+    pub(crate) fn copy_account_export(&mut self) -> Task<Message> {
+        let Some(export) = &self.login.exported_account else {
+            self.set_status(Status::error(
+                "Could not export account: no export is ready",
+            ));
+            return Task::none();
+        };
+
+        let display_name = export.display_name.clone();
+        let payload = export.payload.clone();
+        Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || copy_secret_text(&payload))
+                    .await
+                    .map_err(|error| error.to_string())?
+                    .map_err(|error| error.to_string())
+            },
+            move |result| {
+                Message::Login(LoginMessage::AccountExportCopied(
+                    display_name.clone(),
+                    result,
+                ))
+            },
+        )
+    }
+
+    pub(crate) fn account_export_copied(
+        &mut self,
+        display_name: String,
+        result: Result<(), String>,
+    ) -> Task<Message> {
+        self.set_status(match result {
+            Ok(()) => Status::success(format!(
+                "Copied account export for {display_name}; it is kept out of clipboard history"
             )),
+            Err(error) => Status::error(format!("Could not copy account export: {error}")),
         });
         Task::none()
+    }
+
+    pub(crate) fn close_account_export(&mut self) -> Task<Message> {
+        self.login.exported_account = None;
+        Task::none()
+    }
+
+    pub(crate) fn open_import_account(&mut self) -> Task<Message> {
+        self.close_account_surfaces();
+        self.login.show_import_account_prompt = true;
+        Task::none()
+    }
+
+    pub(crate) fn import_account_input_changed(&mut self, value: String) -> Task<Message> {
+        if self.login.import_account_in_progress {
+            return Task::none();
+        }
+
+        self.login.import_account_input = value;
+        Task::none()
+    }
+
+    pub(crate) fn cancel_import_account(&mut self) -> Task<Message> {
+        if self.login.import_account_in_progress {
+            self.set_status(Status::progress("Importing account"));
+            return Task::none();
+        }
+
+        self.login.show_import_account_prompt = false;
+        self.login.import_account_input.clear();
+        Task::none()
+    }
+
+    pub(crate) fn confirm_import_account(&mut self) -> Task<Message> {
+        if self.login.import_account_in_progress || self.update_blocks_new_work() {
+            return Task::none();
+        }
+
+        if self.login.import_account_input.trim().is_empty() {
+            self.set_status(Status::error(
+                "Could not import account: paste an account export first",
+            ));
+            return Task::none();
+        }
+
+        let input = self.login.import_account_input.clone();
+        let backup_root = self.repo.launcher_backups_dir();
+        let existing_accounts = self.state.accounts.clone();
+
+        self.login.import_account_in_progress = true;
+        self.set_status(Status::progress("Importing account"));
+
+        Task::perform(
+            async move {
+                import_account(&input, backup_root, &existing_accounts)
+                    .map_err(|error| error.to_string())
+            },
+            |value| Message::Login(LoginMessage::AccountImported(value)),
+        )
+    }
+
+    pub(crate) fn account_imported(
+        &mut self,
+        result: Result<ImportedAccount, String>,
+    ) -> Task<Message> {
+        self.login.import_account_in_progress = false;
+
+        match result {
+            Ok(imported) => {
+                let account_id = imported.account.id;
+                let summary = imported.account.summary();
+                let id_note = if imported.id_changed {
+                    " with a new local ID"
+                } else {
+                    ""
+                };
+
+                if self
+                    .state
+                    .accounts
+                    .iter()
+                    .any(|account| account.id == account_id)
+                {
+                    self.set_status(Status::error(
+                        "Could not import account: imported account ID already exists",
+                    ));
+                    return Task::none();
+                }
+
+                self.state.push_account(imported.account);
+                self.account_availability.remove(&account_id);
+                self.state.select_account(account_id);
+                self.login.show_import_account_prompt = false;
+                self.login.import_account_input.clear();
+                self.clear_selected_account_views();
+                self.set_status(Status::success(format!("Imported {summary}{id_note}")));
+                return Task::batch([self.save_task(), self.load_account_tab(account_id)]);
+            }
+            Err(error) => {
+                self.set_status(Status::error(format!("Could not import account: {error}")));
+            }
+        }
+
+        Task::none()
+    }
+
+    pub(crate) fn redirect_changed(&mut self, value: String) -> Task<Message> {
+        self.login.redirect_input = value;
+        Task::none()
+    }
+
+    pub(crate) fn import_redirect(&mut self) -> Task<Message> {
+        let Some(account) = self.state.selected_account_mut() else {
+            self.account_switcher_open = false;
+            self.set_status(Status::error("Select an account before importing a token"));
+            return Task::none();
+        };
+
+        match parse_redirect_tokens(&self.login.redirect_input)
+            .map_err(|error| error.to_string())
+            .and_then(|tokens| redirect_session_for_account(account, tokens))
+        {
+            Ok(session) => {
+                let account_id = account.id;
+                let summary = account.summary();
+                account.session = Some(session);
+                self.login.redirect_input.clear();
+                self.set_status(Status::success(format!(
+                    "Imported Riot redirect token for {summary}"
+                )));
+                Task::batch([self.save_task(), self.load_account_tab(account_id)])
+            }
+            Err(error) => {
+                self.set_status(Status::error(format!(
+                    "Could not import redirect token: {error}"
+                )));
+                Task::none()
+            }
+        }
     }
 }
 
@@ -4448,10 +3740,6 @@ fn cache_rank_icons_task(image_cache: &ImageCache) -> Task<Message> {
     )
 }
 
-fn check_capture_prompt_game_task() -> Task<Message> {
-    Task::perform(valorant_is_running(), Message::CapturePromptGameChecked)
-}
-
 /// Lets Windows page out what the window no longer touches once it is out of sight, mostly GPU
 /// driver memory. Nothing stops: the background poll pages back in only what it uses.
 fn trim_memory() -> Task<Message> {
@@ -4462,17 +3750,6 @@ fn trim_memory() -> Task<Message> {
         unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
     })
     .discard()
-}
-
-fn alert_and_focus_latest_window() -> Task<Message> {
-    window::latest().then(|id| {
-        id.map_or_else(Task::none, |id| {
-            Task::batch([
-                window::request_user_attention(id, Some(window::UserAttention::Informational)),
-                window::gain_focus(id),
-            ])
-        })
-    })
 }
 
 /// Turns imported redirect tokens into a session for this profile, refusing tokens issued for a
@@ -4497,7 +3774,7 @@ fn redirect_session_for_account(
 }
 
 /// The name a new preset starts with.
-fn default_preset_name(display_name: &str) -> String {
+pub(crate) fn default_preset_name(display_name: &str) -> String {
     format!("{display_name} settings")
 }
 

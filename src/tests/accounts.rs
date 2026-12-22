@@ -98,7 +98,7 @@ fn token_import_rejects_a_token_for_another_riot_account() {
     let mut app = app_with_puuid_account(dir.path(), "puuid-a");
     app.login.redirect_input = redirect_url_for_subject("puuid-b");
 
-    let _ = app.update(Message::ImportRedirect);
+    let _ = app.update(Message::Login(LoginMessage::ImportRedirect));
 
     assert!(
         app.status
@@ -116,7 +116,7 @@ fn token_import_rejects_a_token_whose_account_cannot_be_read() {
     let mut app = app_with_puuid_account(dir.path(), "puuid-a");
     app.login.redirect_input = "https://playvalorant.com/opt_in#access_token=opaque".to_string();
 
-    let _ = app.update(Message::ImportRedirect);
+    let _ = app.update(Message::Login(LoginMessage::ImportRedirect));
 
     assert!(
         app.status
@@ -134,7 +134,7 @@ fn token_import_accepts_the_accounts_own_token() {
     let mut app = app_with_puuid_account(dir.path(), "puuid-a");
     app.login.redirect_input = redirect_url_for_subject("puuid-a");
 
-    let _ = app.update(Message::ImportRedirect);
+    let _ = app.update(Message::Login(LoginMessage::ImportRedirect));
 
     assert!(
         app.state.accounts[0].session.is_some(),
@@ -251,14 +251,14 @@ fn import_result_is_not_replaced_by_a_details_reload() {
     let (mut app, _) = accounts_tab_app(dir.path());
     let imported = AccountProfile::new("Alt", Shard::Na).expect("alt");
 
-    let _ = app.update(Message::AccountImported(Ok(
+    let _ = app.update(Message::Login(LoginMessage::AccountImported(Ok(
         ::accounts::transfer::ImportedAccount {
             original_id: AccountId::new(),
             account: imported,
             id_changed: true,
             imported_launcher_file_count: 1,
         },
-    )));
+    ))));
 
     assert!(
         app.status.text.ends_with("with a new local ID"),
@@ -416,15 +416,19 @@ fn export_account_runs_once_at_a_time() {
     let (mut app, first, _) = two_account_app(dir.path());
 
     assert_eq!(
-        app.update(Message::RequestExportAccount(first.id)).units(),
+        app.update(Message::Login(LoginMessage::RequestExportAccount(first.id)))
+            .units(),
         1
     );
     assert!(app.account_export_in_progress);
     assert_eq!(
-        app.update(Message::RequestExportAccount(first.id)).units(),
+        app.update(Message::Login(LoginMessage::RequestExportAccount(first.id)))
+            .units(),
         0
     );
 
-    let _ = app.update(Message::AccountExportPrepared(Err("failed".to_string())));
+    let _ = app.update(Message::Login(LoginMessage::AccountExportPrepared(Err(
+        "failed".to_string(),
+    ))));
     assert!(!app.account_export_in_progress);
 }

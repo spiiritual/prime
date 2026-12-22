@@ -38,7 +38,7 @@ use accounts::details::{
 };
 use live_match::data::{LiveMatch, LiveMatchError, LiveMatchResult};
 use loadout::data::{LoadoutResult, LoadoutSummary};
-use login::LoginUi;
+use login::{LoginMessage, LoginUi};
 use presets::data::{
     AppliedGameSettingsResult, RestoredGameSettingsResult, SavedGameSettingsResult,
 };
@@ -57,9 +57,6 @@ const ACCOUNT_AVAILABILITY_REFRESH_INTERVAL: Duration = Duration::from_secs(60);
 const RIOT_CLIENT_CHECK_INTERVAL: Duration = Duration::from_secs(5);
 /// While a login capture waits, how often Prime asks Riot Client whether someone signed in.
 const LOGIN_CAPTURE_SIGN_IN_CHECK_INTERVAL: Duration = Duration::from_secs(3);
-/// Signed in for this many checks in a row with no remembered login yet means "Stay signed in"
-/// wasn't ticked: the capture itself looks every 2 seconds, so a remembered login would be found.
-const LOGIN_CAPTURE_UNTICKED_CHECKS: u8 = 3;
 /// While minimized with "minimize on close" on, a slow poll keeps every account's session in use
 /// so its refresh token doesn't sit idle. Access tokens last an hour, so each poll re-signs in.
 const BACKGROUND_SESSION_REFRESH_INTERVAL: Duration = Duration::from_secs(30 * 60);
@@ -193,7 +190,7 @@ fn app_subscription(app: &PrimeApp) -> Subscription<Message> {
     {
         subscriptions.push(
             iced::time::every(LOGIN_CAPTURE_SIGN_IN_CHECK_INTERVAL)
-                .map(|_| Message::LoginCaptureSignInTick),
+                .map(|_| Message::Login(LoginMessage::LoginCaptureSignInTick)),
         );
     }
 
@@ -567,67 +564,6 @@ struct PresetNamePrompt {
 struct ViewRequest {
     id: u64,
     account_id: AccountId,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-enum LauncherCaptureKind {
-    New,
-    Current,
-    Existing,
-}
-
-/// A login capture that closes Riot Client, clears its live login and waits for a new sign-in.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum LoginCaptureTarget {
-    /// Adding an account; the login is captured into the new account's slot.
-    NewAccount(AccountId),
-    /// Re-capturing an account; the login is staged in its own slot until it is verified.
-    Existing {
-        account_id: AccountId,
-        staging_id: AccountId,
-    },
-}
-
-impl LoginCaptureTarget {
-    fn kind(self) -> LauncherCaptureKind {
-        match self {
-            Self::NewAccount(_) => LauncherCaptureKind::New,
-            Self::Existing { .. } => LauncherCaptureKind::Existing,
-        }
-    }
-
-    /// The backup slot the captured login is copied into.
-    fn slot_id(self) -> AccountId {
-        match self {
-            Self::NewAccount(account_id) => account_id,
-            Self::Existing { staging_id, .. } => staging_id,
-        }
-    }
-}
-
-#[derive(Clone, Debug)]
-struct LoginCapture {
-    target: LoginCaptureTarget,
-    /// Set once Riot Client is open and the wait for a sign-in has started; only then can the
-    /// capture be cancelled.
-    wait: Option<iced::task::Handle>,
-    /// How many checks in a row found Riot Client signed in while the capture kept waiting.
-    signed_in_checks: u8,
-}
-
-impl LoginCapture {
-    fn new(target: LoginCaptureTarget) -> Self {
-        Self {
-            target,
-            wait: None,
-            signed_in_checks: 0,
-        }
-    }
-
-    /// Riot Client is signed in but kept no login, so "Stay signed in" wasn't ticked.
-    fn unticked(&self) -> bool {
-        self.signed_in_checks >= LOGIN_CAPTURE_UNTICKED_CHECKS
-    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1032,41 +968,12 @@ enum Message {
     /// Escape closes the topmost dialog or popover.
     EscapePressed,
     SelectAccount(AccountId),
-    NewDisplayNameChanged(String),
-    SaveSettingsOnAddToggled(bool),
-    AddAccount,
-    AddCurrentAccount,
-    ConfirmAddAccountCapture,
-    CancelAddAccountCapture,
-    /// Riot Client was closed, the signed-in account's login saved, and Riot Client reopened for a
-    /// sign-in. The outer error means Riot Client could not be reopened; the inner one that the
-    /// previous login could not be saved.
-    LoginCapturePrepared {
-        target: LoginCaptureTarget,
-        result: Result<::login::switch::PreviousAccountSync, String>,
-    },
-    CancelLoginCapture,
-    /// Whether VALORANT was running when the add or re-capture prompt opened.
-    CapturePromptGameChecked(bool),
-    AccountCaptureFinished(Result<CapturedAccountDraft, String>),
-    CurrentAccountCaptureFinished(Result<CapturedAccountDraft, String>),
-    ConfirmCapturedAccount,
-    CancelCapturedAccount,
+    /// Adding, re-capturing, importing and exporting accounts.
+    Login(LoginMessage),
     ToggleAccountMenu(AccountId),
-    RequestExportAccount(AccountId),
-    AccountExportPrepared(Result<AccountExportOutput, String>),
-    CopyAccountExport,
-    AccountExportCopied(String, Result<(), String>),
-    CloseAccountExport,
-    OpenImportAccount,
-    ImportAccountInputChanged(String),
-    CancelImportAccount,
-    ConfirmImportAccount,
-    AccountImported(Result<::accounts::transfer::ImportedAccount, String>),
     RequestDeleteAccount(AccountId),
     CancelDeleteAccount,
     ConfirmDeleteAccount(AccountId),
-    RedirectChanged(String),
     ClientVersionChanged(String),
     RefreshClientVersion,
     ClientVersionLoaded {
@@ -1075,15 +982,6 @@ enum Message {
     },
     /// Tries the automatic client version lookup again after it failed.
     RetryClientVersion,
-    ImportRedirect,
-    RequestLauncherSessionLogin(AccountId),
-    CancelLauncherSessionLogin,
-    StartLauncherSessionLogin(AccountId),
-    /// Re-capture for the given account finished; the capture is staged in its own slot.
-    LauncherSessionLoginStarted(
-        AccountId,
-        Result<::login::files::CapturedLauncherSession, String>,
-    ),
     RefreshProfileIdentity(AccountId),
     ProfileIdentityLoaded(AccountId, Result<RefreshedProfileIdentity, String>),
     /// Rank, level and penalty results. `announce` is false for follow-up refreshes of one
@@ -1209,8 +1107,6 @@ enum Message {
     CancelQuit,
     RiotClientTick,
     RiotClientChecked(bool),
-    LoginCaptureSignInTick,
-    LoginCaptureSignInChecked(bool),
     ToggleStatusMenu,
     PresenceStatusPicked(riot::chat_proxy::PresenceStatus),
     CheckForAppUpdate,
