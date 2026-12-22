@@ -165,20 +165,29 @@ Off by default, so release builds leave it out.
 
 ## Code layout
 
-Dependencies run one way: `src/riot` → `src/ui/data` → `src/ui/app.rs` → views.
+Dependencies run one way: `src/riot` and `src/launch.rs` → `src/login` → `src/ui/data` →
+`src/ui/app.rs` → views. `riot`, `launch.rs` and `login` use no iced, account profiles, storage or
+UI (apart from `UnknownFields` on the types `login` saves in `accounts.json`, and the chat proxy
+writing its certificate with `image_cache`).
 
 - `src/riot/`: Riot HTTP client, endpoints, response models, the public content API (`content.rs`),
-  redirect-token parsing (`auth.rs`), launcher session capture and restore (`launcher_session/`), and
-  the chat proxy for the invisible status (`chat_proxy/`).
-- `src/login/`: signing in as a Riot account. `input.rs` has `LoginInput`, what sign-in needs from an
-  account (`AccountProfile::login_input`), and the PUUID check. It never depends on account profiles.
-- `src/ui/data/`: async loaders and view models for Shop, Loadout, Battle Pass, account details, the
-  launch flow, images and settings profiles.
+  JWT claims (`auth.rs`), regions and shards (`region.rs`), the local Riot Client's API
+  (`local_client.rs`), and the chat proxy for the invisible status (`chat_proxy/`).
+- `src/login/`: signing in as a Riot account. `mod.rs` has `AccountId`, `AuthSession` and
+  `LauncherSessionBackup`; `input.rs` `LoginInput`, what sign-in needs from an account
+  (`AccountProfile::login_input`), and the PUUID check; `requests.rs` the sign-in requests and
+  redirect-token parsing; `riot_client.rs` the running Riot Client's session; `session.rs` an
+  account's API session, identity, region and shard; `capture.rs` login capture; `switch.rs`
+  switching accounts and launching; `files/` the Riot Client's saved login on disk. It never depends
+  on account profiles.
+- `src/ui/data/`: async loaders and view models for Shop, Loadout, Battle Pass, account details,
+  images and settings profiles.
 - `src/ui/app.rs`: how `PrimeApp` handles each `Message`. `src/ui/mod.rs` holds the state, `Message` and
   the subscription.
 - Views: `src/ui/screens/*` (one per tab), `src/ui/shell.rs` (header, status bar, dialogs) and
   `src/ui/components.rs` (shared widgets).
-- Outside the UI: `account.rs`, `storage.rs`, `launch.rs` (Riot Client processes), `account_transfer.rs`,
+- Outside the UI: `account.rs`, `account_loading.rs`, `storage.rs`, `launch.rs` (Riot Client
+  processes and windows, and starting the chat proxy), `account_transfer.rs`,
   `game_settings.rs`, `image_cache.rs`, `updater.rs`, `secret_clipboard.rs`, `aim_trainer.rs`,
   `raw_mouse.rs`, `real_pc.rs` (the switch only `main` turns on; until then `raw_mouse.rs`'s cursor and
   window calls and every request to the Riot Client's local API do nothing), `logging.rs` and `log_export.rs`.
@@ -259,7 +268,8 @@ written.
 - Tests that drive `PrimeApp` through messages live in `src/ui/tests/`, one file per area, with shared
   helpers such as `test_app` in `mod.rs`. Tests of one module's functions live with that module: in an
   inline `mod tests` block, or in a sibling `<module>/tests.rs` (`#[cfg(test)] mod tests;`) once they're
-  about half the file. Fixtures for a type live with its tests, `pub(in crate::ui)` when the UI tests use them.
+  about half the file. Fixtures for a type live with its tests, `pub(in crate::ui)` when the UI tests use them
+  (`pub(crate)` when the module is outside `ui`).
 - `app.update` returns lazy `Task`s. Tests assert on state and `task.units()` and never run a task.
 - Build apps with `test_app(tempdir)`, and point `app.image_cache` at a tempdir when a test could touch
   it, so tests never touch the real `accounts.json`, Riot Client data or image cache.

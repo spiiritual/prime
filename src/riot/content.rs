@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use tokio::try_join;
 use serde::{Deserialize, de::DeserializeOwned};
 use thiserror::Error;
+use tokio::try_join;
 
 const HTTP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
 const USER_AGENT_VALUE: &str = concat!("prime/", env!("CARGO_PKG_VERSION"));
