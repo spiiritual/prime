@@ -7,6 +7,10 @@ use crate::account_loading::load_accounts;
 use crate::account_transfer::{export_account, import_account};
 use crate::image_cache::{CacheUsage, ImageCache};
 use crate::launch::{check_riot_client_window_visible, start_chat_proxy, valorant_is_running};
+use crate::login::capture::{
+    finish_account_capture, finish_verified_launcher_session_login, prepare_login_capture,
+    start_current_account_capture,
+};
 use crate::login::files::{
     CapturedLauncherSession, adopt_launcher_session_backup, remove_launcher_session_backup,
 };
@@ -29,10 +33,6 @@ use super::data::game_settings::{
 };
 use super::data::image_assets::{
     cache_player_card_art, cache_rank_icons, fetch_current_client_version,
-};
-use super::data::launch_flow::{
-    finish_account_capture, finish_verified_launcher_session_login, prepare_login_capture,
-    start_current_account_capture,
 };
 use super::data::live_match::{LiveMatchError, fetch_live_match, pick_shown_weapon, shown_weapons};
 use super::data::loadout::fetch_loadout;
@@ -3914,7 +3914,7 @@ impl PrimeApp {
     fn update_existing_captured_account(
         &mut self,
         account_id: AccountId,
-        draft: super::data::launch_flow::CapturedAccountDraft,
+        draft: crate::login::capture::CapturedAccountDraft,
     ) -> Task<Message> {
         let backup = match adopt_launcher_session_backup(
             self.repo.launcher_backups_dir(),

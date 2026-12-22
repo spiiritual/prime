@@ -1,5 +1,4 @@
 use std::path::PathBuf;
-use std::time::Duration;
 
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
@@ -9,12 +8,6 @@ use crate::account::{
     non_empty_string,
 };
 use crate::image_cache::ImageCache;
-use crate::launch::{close_riot_client_processes, close_riot_processes, launch_riot_login_capture};
-use crate::login::files::{
-    CapturedLauncherSession, LauncherSessionError, capture_current_launcher_session,
-    clear_existing_launcher_data_dirs, remove_launcher_session_backup,
-    sync_signed_in_launcher_session,
-};
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::riot::client::{ApiCredentials, RiotApi};
 use crate::riot::content::{
@@ -27,7 +20,7 @@ use crate::riot::models::{
     GameContentSeason, MmrSeasonInfo, PlayerContract, PlayerLoadoutResponse, PlayerMmrResponse,
     PlayerPenaltiesResponse, StoreBundle, StoreOffer, StorefrontResponse, WalletResponse,
 };
-use crate::riot::region::{Shard, ValorantRegion};
+use crate::riot::region::ValorantRegion;
 use crate::storage::StoredState;
 
 use crate::login::session::ApiIdentity;
@@ -35,7 +28,6 @@ use crate::login::session::ApiIdentity;
 pub(super) mod account_details;
 pub(super) mod game_settings;
 pub(super) mod image_assets;
-pub(super) mod launch_flow;
 pub(super) mod live_match;
 pub(super) mod loadout;
 pub(super) mod shop;

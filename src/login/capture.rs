@@ -1,15 +1,26 @@
-use super::*;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use crate::launch::{close_riot_client_processes, close_riot_processes, launch_riot_login_capture};
+use crate::login::files::{
+    CapturedLauncherSession, LauncherSessionError, capture_current_launcher_session,
+    clear_existing_launcher_data_dirs, remove_launcher_session_backup,
+    sync_signed_in_launcher_session,
+};
 use crate::login::requests;
 use crate::login::session::{reauth_launcher_backup, resolve_session_shard};
 use crate::login::switch::PreviousAccountSync;
+use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
+use crate::riot::client::RiotApi;
+use crate::riot::region::Shard;
 
-pub(in crate::ui) const LOGIN_CAPTURE_TIMEOUT: Duration = Duration::from_secs(600);
-pub(in crate::ui) const LOGIN_CAPTURE_POLL_INTERVAL: Duration = Duration::from_secs(2);
+pub const LOGIN_CAPTURE_TIMEOUT: Duration = Duration::from_secs(600);
+pub const LOGIN_CAPTURE_POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 /// Closes VALORANT and Riot Client, saves the signed-in account's live login to its backup, clears
 /// the live login and reopens Riot Client for a sign-in. Riot may have rotated the signed-in
 /// account's refresh token since its last sync, so it is saved before the live login is cleared.
-pub(in crate::ui) async fn prepare_login_capture(
+pub async fn prepare_login_capture(
     riot_client_path: Option<PathBuf>,
     saved_sessions: Vec<(AccountId, LauncherSessionBackup)>,
 ) -> Result<PreviousAccountSync, String> {
@@ -40,7 +51,7 @@ async fn wait_for_login_capture(
 }
 
 /// Waits for the re-capture sign-in after `prepare_login_capture` and resolves whose login it is.
-pub(in crate::ui) async fn finish_verified_launcher_session_login(
+pub async fn finish_verified_launcher_session_login(
     account_id: AccountId,
     backup_root: PathBuf,
 ) -> Result<CapturedLauncherSession, String> {
@@ -59,7 +70,7 @@ pub(in crate::ui) async fn finish_verified_launcher_session_login(
     }
 }
 
-pub(in crate::ui) async fn wait_for_launcher_session_capture(
+pub async fn wait_for_launcher_session_capture(
     account_id: AccountId,
     backup_root: PathBuf,
     timeout: Duration,
@@ -85,7 +96,7 @@ pub(in crate::ui) async fn wait_for_launcher_session_capture(
 
 /// Riot Client has kept no login yet. Signing in without "Stay signed in" leaves either no
 /// settings file or one without a refresh token, and both wait for the user to sign in again.
-pub(in crate::ui) fn is_pending_launcher_capture_error(error: &LauncherSessionError) -> bool {
+pub fn is_pending_launcher_capture_error(error: &LauncherSessionError) -> bool {
     matches!(
         error,
         LauncherSessionError::PrivateSettingsNotFound | LauncherSessionError::MissingRefreshToken
@@ -94,7 +105,7 @@ pub(in crate::ui) fn is_pending_launcher_capture_error(error: &LauncherSessionEr
 
 /// Waits for the new account's sign-in after `prepare_login_capture`, then closes Riot Client and
 /// resolves the account's identity.
-pub(in crate::ui) async fn finish_account_capture(
+pub async fn finish_account_capture(
     account_id: AccountId,
     backup_root: PathBuf,
 ) -> Result<CapturedAccountDraft, String> {
@@ -113,7 +124,7 @@ pub(in crate::ui) async fn finish_account_capture(
     }
 }
 
-pub(in crate::ui) async fn start_current_account_capture(
+pub async fn start_current_account_capture(
     account_id: AccountId,
     backup_root: PathBuf,
 ) -> Result<CapturedAccountDraft, String> {
@@ -151,7 +162,7 @@ async fn close_riot_client_after_capture() -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-pub(in crate::ui) async fn enrich_captured_account(
+pub async fn enrich_captured_account(
     captured: CapturedLauncherSession,
 ) -> Result<CapturedAccountDraft, String> {
     let mut draft = CapturedAccountDraft::new(captured.account_id, captured.backup);
@@ -165,7 +176,7 @@ pub(in crate::ui) async fn enrich_captured_account(
     Ok(draft)
 }
 
-pub(in crate::ui) async fn enrich_captured_account_identity(
+pub async fn enrich_captured_account_identity(
     draft: &mut CapturedAccountDraft,
 ) -> Result<(), String> {
     let identity = resolve_captured_launcher_identity(&draft.backup, draft.shard).await?;
@@ -223,18 +234,18 @@ struct CapturedLauncherIdentity {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(in crate::ui) struct CapturedAccountDraft {
-    pub(in crate::ui) account_id: AccountId,
-    pub(in crate::ui) backup: LauncherSessionBackup,
-    pub(in crate::ui) puuid: String,
-    pub(in crate::ui) game_name: Option<String>,
-    pub(in crate::ui) tag_line: Option<String>,
-    pub(in crate::ui) shard: Shard,
-    pub(in crate::ui) session: Option<AuthSession>,
+pub struct CapturedAccountDraft {
+    pub account_id: AccountId,
+    pub backup: LauncherSessionBackup,
+    pub puuid: String,
+    pub game_name: Option<String>,
+    pub tag_line: Option<String>,
+    pub shard: Shard,
+    pub session: Option<AuthSession>,
 }
 
 impl CapturedAccountDraft {
-    pub(in crate::ui) fn new(account_id: AccountId, backup: LauncherSessionBackup) -> Self {
+    pub fn new(account_id: AccountId, backup: LauncherSessionBackup) -> Self {
         let puuid = backup.puuid.clone();
 
         Self {
@@ -248,7 +259,7 @@ impl CapturedAccountDraft {
         }
     }
 
-    pub(in crate::ui) fn riot_id(&self) -> Option<String> {
+    pub fn riot_id(&self) -> Option<String> {
         match (&self.game_name, &self.tag_line) {
             (Some(game_name), Some(tag_line)) if !game_name.is_empty() && !tag_line.is_empty() => {
                 Some(format!("{game_name}#{tag_line}"))
@@ -259,7 +270,7 @@ impl CapturedAccountDraft {
 }
 
 #[cfg(test)]
-pub(in crate::ui) mod tests {
+mod tests {
     use super::*;
 
     use crate::login::files::LauncherSessionError;

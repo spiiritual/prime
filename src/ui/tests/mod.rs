@@ -15,7 +15,6 @@ use super::data::account_details::{
 use super::data::game_settings::{
     AppliedGameSettingsResult, RestoredGameSettingsResult, SavedGameSettingsResult,
 };
-use super::data::launch_flow::CapturedAccountDraft;
 use super::data::live_match::{
     LiveMatch, LiveMatchError, LiveMatchResult, MatchPhase, shown_weapons,
 };
@@ -38,6 +37,7 @@ use crate::account_loading::tests::account_with_backup;
 use crate::game_settings::{
     GameSettingsProfileMetadata, GameSettingsProfilePurpose, GameSettingsProfileSummary,
 };
+use crate::login::capture::CapturedAccountDraft;
 use crate::login::files::CapturedLauncherSession;
 use crate::login::session::ApiIdentity;
 use crate::login::session::tests::redirect_url_for_subject;
