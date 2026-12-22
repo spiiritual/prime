@@ -94,8 +94,10 @@ hide (`HideAccountLevel`) and the names of players in streamer mode (`Incognito`
 from the Riot Client running on this PC, signed in as any account; they're looked up right away and
 on each poll, and without the Riot Client they show as unavailable, with the reason on hover.
 
-Invisible status: every launch goes through a chat proxy (`crates/riot/src/chat_proxy/`), the way Deceive
-does, unless the Settings switch "Route chat through Prime" (on by default, `chat_proxy`) is off.
+Invisible status: the chat proxy is paused for now (`CHAT_PROXY_PAUSED` in `src/lib.rs`) while VALORANT crashes
+with it are looked into: outside tests, launches skip it and the sidebar status control is hidden. Setting the
+constant to `false` brings back what follows. Every launch goes through a chat proxy (`crates/riot/src/chat_proxy/`),
+the way Deceive does, unless the Settings switch "Route chat through Prime" (on by default, `chat_proxy`) is off.
 While that switch is on, or a proxy still runs, Prime shows a sidebar control above the version
 label with the status friends see: Online, Mobile or Invisible, so it can be picked before a launch.
 A change is saved (`presence_status` in `accounts.json`, written only when not Online), so the next
@@ -190,9 +192,9 @@ a `test-support` feature, enabled only in `[dev-dependencies]`.
 `crates/platform/src/`: `files.rs` (synced writes and atomic replace), `http_error.rs` (request
 errors with URL secrets redacted), `image_cache.rs`, `logging.rs`, `log_export.rs`, `updater.rs`,
 `file_dialog.rs`, `secret_clipboard.rs`, `single_instance.rs`, `real_pc.rs` (the switch only `main`
-turns on; until then `aim`'s cursor calls, active-window lookups and raw mouse reader, and every
-request to the Riot Client's local API, do nothing), `unknown_fields.rs` (`UnknownFields`) and `lib.rs`
-(`non_empty_string`).
+turns on; until then `aim`'s cursor calls, active-window lookups and raw mouse reader do nothing,
+and the Riot Client's lockfile isn't read, so its local API gets no requests and it never counts as
+running), `unknown_fields.rs` (`UnknownFields`) and `lib.rs` (`non_empty_string`).
 
 `crates/riot/src/`: the Riot HTTP client (`client.rs`), endpoints, response models, the public
 content API (`content.rs`), JWT claims (`auth.rs`), regions and shards (`region.rs`), the local Riot

@@ -905,6 +905,7 @@ enum Message {
     SelectAccount(AccountId),
     /// Adding, re-capturing, importing and exporting accounts.
     Login(LoginMessage),
+    /// Launching, the chat proxy and the status friends see.
     Launch(LaunchMessage),
     ToggleAccountMenu(AccountId),
     RequestDeleteAccount(AccountId),

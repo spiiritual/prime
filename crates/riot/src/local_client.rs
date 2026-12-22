@@ -89,8 +89,8 @@ fn read_lockfile() -> Option<LocalApiAuth> {
     read_lockfile_from(&lockfile_path()?)
 }
 
-/// Every request to the local API starts here, so this is where tests are kept from the Riot
-/// Client running on this PC.
+/// Every request to the local API, and the check that Riot Client runs, starts here, so this is
+/// where tests are kept from the Riot Client running on this PC.
 fn read_lockfile_from(path: &Path) -> Option<LocalApiAuth> {
     if !platform::real_pc::allowed() {
         return None;
