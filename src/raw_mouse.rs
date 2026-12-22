@@ -17,6 +17,7 @@ use std::sync::Mutex;
 
 use iced::futures::{SinkExt, Stream};
 use iced::{Point, Rectangle};
+use platform::real_pc;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     ClientToScreen, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
@@ -33,8 +34,6 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, GetMessageW, GetWindowRect, HWND_MESSAGE, MSG, PostMessageW, PostQuitMessage,
     RegisterClassW, SetCursorPos, WM_CLOSE, WM_DESTROY, WM_INPUT, WNDCLASSW,
 };
-
-use platform::real_pc;
 
 const GENERIC_DESKTOP: u16 = 0x01;
 const MOUSE: u16 = 0x02;

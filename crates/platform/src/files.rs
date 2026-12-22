@@ -4,12 +4,14 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
 
+/// Truncates `path` and writes it in place, so write to a temporary file.
 pub fn write_synced(path: &Path, contents: &[u8]) -> io::Result<()> {
     let mut file = fs::File::create(path)?;
     file.write_all(contents)?;
     file.sync_all()
 }
 
+/// Moves `source` over `destination` in one step, replacing any file already there.
 pub fn replace_file_atomically(source: &Path, destination: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::{

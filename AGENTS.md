@@ -14,7 +14,8 @@ gh workflow run release.yml -f channel=beta # a beta, for people who joined beta
 .\scripts\release.ps1 -UseGeneratedNotes -Publish   # the same release from this PC
 ```
 
-GitHub Actions: `ci.yml` runs clippy (warnings denied) and the tests on pushes to master and on PRs.
+GitHub Actions: `ci.yml` runs clippy (warnings denied), `cargo check --workspace`
+(a build without `test-support`) and the tests on pushes to master and on PRs.
 `release.yml` (run by hand; inputs `channel`, `bump`, `version`, `notes`) downloads the latest release so Velopack
 can build a delta, then runs `scripts/release.ps1 -Publish`, which pushes the release commit and tag to
 master. Pull afterwards. Dependabot opens one grouped Cargo PR weekly and Actions bumps monthly.
@@ -292,8 +293,8 @@ written.
 - Tests that drive `PrimeApp` through messages live in `src/ui/tests/`, one file per area, with shared
   helpers such as `test_app` in `mod.rs`. Tests of one module's functions live with that module: in an
   inline `mod tests` block, or in a sibling `<module>/tests.rs` (`#[cfg(test)] mod tests;`) once they're
-  about half the file. A crate's tests live in that crate. Fixtures for a type live with its tests, `pub(in crate::ui)` when the UI tests use them
-  (`pub(crate)` when the module is outside `ui`).
+  about half the file. A crate's tests live in that crate. Fixtures for a type live with its tests,
+  `pub(in crate::ui)` when the UI tests use them (`pub(crate)` when the module is outside `ui`).
 - `app.update` returns lazy `Task`s. Tests assert on state and `task.units()` and never run a task.
 - Build apps with `test_app(tempdir)`, and point `app.image_cache` at a tempdir when a test could touch
   it, so tests never touch the real `accounts.json`, Riot Client data or image cache.

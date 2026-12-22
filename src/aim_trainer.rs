@@ -4,9 +4,8 @@
 //! crosshair, as in game. Angles are degrees (yaw right, pitch down), times are milliseconds.
 //! Nothing here knows about iced or Windows.
 
-use serde::{Deserialize, Serialize};
-
 use platform::UnknownFields;
+use serde::{Deserialize, Serialize};
 
 /// VALORANT turns this many degrees per mouse count at sensitivity 1.
 pub const DEGREES_PER_COUNT: f64 = 0.07;

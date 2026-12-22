@@ -11,11 +11,10 @@ pub mod switch;
 use std::fmt;
 use std::path::PathBuf;
 
+use platform::UnknownFields;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
-
-use platform::UnknownFields;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]

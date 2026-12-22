@@ -2,6 +2,7 @@ use std::path::Path;
 
 use iced::widget::{checkbox, column, container, row, space};
 use iced::{Color, Element, Length, Padding, Theme, alignment};
+use platform::updater::{BETA_CHANNEL, STABLE_CHANNEL};
 
 use crate::storage::EXPERIMENTS;
 use crate::ui::components::{anchored_popover, spinner};
@@ -9,7 +10,6 @@ use crate::ui::data::live_match::{LIVE_MATCH_WEAPON_GROUPS, shown_weapons, weapo
 use crate::ui::shell::popover_style;
 use crate::ui::theme::{self, Icon, button, text};
 use crate::ui::{AppUpdateStatus, Message, PrimeApp};
-use platform::updater::{BETA_CHANNEL, STABLE_CHANNEL};
 
 pub(super) const ERROR_TEXT: Color = iced::color!(0xFF8A94);
 const WEAPON_SLOT_HEIGHT: f32 = 36.0;

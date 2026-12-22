@@ -12,4 +12,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      # Tests and --all-targets turn on test-support for the whole build.
+      - run: cargo check --workspace
       - run: cargo test --workspace
