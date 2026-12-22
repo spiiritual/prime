@@ -176,7 +176,7 @@ impl PrimeApp {
 
     pub(super) fn account_by_id(
         &self,
-        account_id: crate::account::AccountId,
+        account_id: crate::login::AccountId,
     ) -> Option<&AccountProfile> {
         self.state
             .accounts

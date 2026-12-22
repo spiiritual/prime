@@ -2,12 +2,10 @@ use iced::widget::operation;
 use iced::{Task, window};
 use std::path::Path;
 
-use crate::account::{
-    AccountId, AccountPenaltyStatus, AccountProfile, AuthSession, CompetitiveRank,
-    LauncherSessionBackup,
-};
+use crate::account::{AccountPenaltyStatus, AccountProfile, CompetitiveRank};
 use crate::account_transfer::{export_account, import_account};
 use crate::image_cache::{CacheUsage, ImageCache};
+use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::riot::auth::{RedirectTokens, parse_redirect_tokens};
 use crate::riot::launcher_session::{
     CapturedLauncherSession, adopt_launcher_session_backup, remove_launcher_session_backup,

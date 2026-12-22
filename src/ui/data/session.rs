@@ -362,7 +362,7 @@ pub(in crate::ui) async fn entitlement_token(
 #[cfg(test)]
 pub(in crate::ui) mod tests {
     use super::*;
-    use crate::account::AuthSession;
+    use crate::login::AuthSession;
     use crate::riot::region::{Shard, ValorantRegion};
 
     pub(in crate::ui) fn redirect_url_for_subject(subject: &str) -> String {

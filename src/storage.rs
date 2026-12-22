@@ -8,8 +8,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::account::{AccountId, AccountProfile};
+use crate::account::AccountProfile;
 use crate::aim_trainer::AimTrainerState;
+use crate::login::AccountId;
 use crate::riot::chat_proxy::PresenceStatus;
 
 const STORAGE_VERSION: u32 = 1;

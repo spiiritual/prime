@@ -6,7 +6,7 @@ use thiserror::Error;
 use time::OffsetDateTime;
 use url::Url;
 
-use crate::account::AuthSession;
+use crate::login::AuthSession;
 
 #[derive(Clone, Eq, PartialEq)]
 pub struct RedirectTokens {

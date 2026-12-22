@@ -182,7 +182,7 @@ pub async fn riot_client_signed_in() -> bool {
 /// The session the Riot Client on this PC is using, when it's signed in as `puuid`. Requests for
 /// that account go through it rather than a second session of Prime's own, so Riot sees one
 /// session for the account the game is using.
-pub async fn signed_in_session(puuid: &str) -> Option<crate::account::AuthSession> {
+pub async fn signed_in_session(puuid: &str) -> Option<crate::login::AuthSession> {
     let auth = read_lockfile()?;
     let body = local_request(&auth, |client, base| {
         client.get(format!("{base}/entitlements/v1/token"))
@@ -193,7 +193,7 @@ pub async fn signed_in_session(puuid: &str) -> Option<crate::account::AuthSessio
 }
 
 /// The session in an `/entitlements/v1/token` response, when its subject is `puuid`.
-pub fn entitlements_session(body: &str, puuid: &str) -> Option<crate::account::AuthSession> {
+pub fn entitlements_session(body: &str, puuid: &str) -> Option<crate::login::AuthSession> {
     #[derive(Deserialize)]
     struct Tokens {
         #[serde(rename = "accessToken")]
@@ -210,7 +210,7 @@ pub fn entitlements_session(body: &str, puuid: &str) -> Option<crate::account::A
         return None;
     }
 
-    Some(crate::account::AuthSession {
+    Some(crate::login::AuthSession {
         expires_at_unix: crate::riot::auth::jwt_expires_at(&tokens.access_token),
         access_token: tokens.access_token,
         id_token: None,

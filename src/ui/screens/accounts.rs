@@ -7,7 +7,8 @@ use iced::widget::{Column, checkbox, column, container, image, row, space, stack
 use iced::{Color, ContentFit, Element, Font, Length, Padding, Radians, Theme, alignment};
 use time::{OffsetDateTime, UtcOffset};
 
-use crate::account::{AccountId, AccountProfile, CompetitiveRank};
+use crate::account::{AccountProfile, CompetitiveRank};
+use crate::login::AccountId;
 
 use crate::ui::components::{
     account_avatar, anchored_popover, card_style, mono, skeleton, spinner,
@@ -1420,7 +1421,7 @@ mod tests {
     #[test]
     fn last_refreshed_uses_launcher_capture_time() {
         let mut account = AccountProfile::new("Main", Shard::Na).expect("account");
-        account.launcher_session = Some(crate::account::LauncherSessionBackup {
+        account.launcher_session = Some(crate::login::LauncherSessionBackup {
             data_dir: std::path::PathBuf::from("backup"),
             captured_at_unix: 100,
             puuid: "puuid".to_string(),

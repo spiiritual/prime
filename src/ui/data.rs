@@ -5,14 +5,15 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::account::{
-    AccountId, AccountPenalty, AccountPenaltyDuration, AccountPenaltyStatus, AccountProfile,
-    AuthSession, CompetitiveRank, LauncherSessionBackup, non_empty_string,
+    AccountPenalty, AccountPenaltyDuration, AccountPenaltyStatus, AccountProfile, CompetitiveRank,
+    non_empty_string,
 };
 use crate::image_cache::ImageCache;
 use crate::launch::{
     close_riot_client_processes, close_riot_processes, launch_riot_login_capture, launch_valorant,
     riot_client_window_is_visible, valorant_window_is_visible,
 };
+use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::riot::client::{ApiCredentials, RiotApi};
 use crate::riot::content::{
     AccessoryCatalog, BundleCatalog, ContractCatalog, CurrencyCatalog, ResolvedAccessory,

@@ -8,8 +8,9 @@ use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::account::{AccountId, AccountProfile, LauncherSessionBackup};
+use crate::account::AccountProfile;
 use crate::login::input::AccountSessionError;
+use crate::login::{AccountId, LauncherSessionBackup};
 use crate::riot::launcher_session::{
     PRIVATE_SETTINGS_FILE, private_settings_refresh_token, private_settings_signed_in_puuid,
 };
@@ -524,7 +525,7 @@ mod tests {
 
     use tempfile::tempdir;
 
-    use crate::account::{AuthSession, LauncherSessionBackup};
+    use crate::login::{AuthSession, LauncherSessionBackup};
     use crate::riot::region::Shard;
 
     use super::*;

@@ -16,8 +16,8 @@ use std::time::Duration;
 use iced::widget::operation::AbsoluteOffset;
 use iced::{Size, Subscription, Theme, window};
 
-use crate::account::AccountId;
 use crate::image_cache::{CacheUsage, ImageCache};
+use crate::login::AccountId;
 use crate::riot::chat_proxy::{ChatProxy, PresenceStatus};
 use crate::storage::{AccountRepository, StoredState};
 use crate::updater::{AvailableUpdate, UpdateCheckOutcome};

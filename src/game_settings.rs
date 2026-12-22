@@ -14,7 +14,7 @@ use serde_json::{Map, Value};
 use thiserror::Error;
 use time::OffsetDateTime;
 
-use crate::account::AccountId;
+use crate::login::AccountId;
 use crate::storage::UnknownFields;
 
 mod summary;

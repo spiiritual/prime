@@ -36,13 +36,11 @@ use super::{
     masked_account_export_payload, status_bar_visible, status_spinner_active, status_time_left,
     status_visible_at,
 };
-use crate::account::{
-    AccountId, AccountPenaltyStatus, AccountProfile, AuthSession, CompetitiveRank,
-    LauncherSessionBackup,
-};
+use crate::account::{AccountPenaltyStatus, AccountProfile, CompetitiveRank};
 use crate::game_settings::{
     GameSettingsProfileMetadata, GameSettingsProfilePurpose, GameSettingsProfileSummary,
 };
+use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::riot::chat_proxy::{ChatProxy, PresenceStatus};
 use crate::riot::launcher_session::CapturedLauncherSession;
 use crate::riot::region::{Shard, ValorantRegion};

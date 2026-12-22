@@ -9,11 +9,12 @@ use iced::{
 };
 use time::{OffsetDateTime, UtcOffset};
 
-use crate::account::{AccountId, AccountProfile};
+use crate::account::AccountProfile;
 use crate::game_settings::{
     CrosshairLines, CrosshairSummary, GameSettingsProfileMetadata, GameSettingsProfilePurpose,
     GameSettingsProfileSummary, Rgba,
 };
+use crate::login::AccountId;
 use crate::ui::components::{
     account_avatar, anchored_popover, card_style, mono, outlined, spinner,
 };

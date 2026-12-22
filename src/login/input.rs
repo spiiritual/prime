@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::account::{AuthSession, LauncherSessionBackup};
+use crate::login::{AuthSession, LauncherSessionBackup};
 use crate::riot::region::{Shard, ValorantRegion};
 
 /// What signing in as a Riot account needs to know about it.
