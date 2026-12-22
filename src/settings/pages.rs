@@ -12,8 +12,8 @@ use super::view::{
 };
 use crate::app_data::{format_bytes, typed_riot_client_path};
 use crate::launch::LaunchMessage;
+use crate::launch::status_menu::{presence_label, presence_mark};
 use crate::login::LoginMessage;
-use crate::shell::{presence_label, presence_mark};
 use crate::widgets::card_style;
 use crate::widgets::theme::{self, Icon, button, text};
 use crate::{AppUpdateStatus, CHAT_PROXY_PAUSED, Message, PrimeApp, SettingsPage};

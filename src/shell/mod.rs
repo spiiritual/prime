@@ -7,14 +7,15 @@ use iced::widget::{
     Column, Stack, column, container, image, opaque, row, scrollable, space, stack,
 };
 use iced::{Color, ContentFit, Element, Length, Padding, Theme, alignment};
-use riot::chat_proxy::PresenceStatus;
 use std::path::PathBuf;
 
 use ::accounts::presets::{GameSettingsProfileMetadata, GameSettingsProfilePurpose};
 use ::accounts::profile::AccountProfile;
 
 use crate::accounts::details::{AccountAvailability, Busy};
-use crate::launch::{LaunchMessage, StatusLaunchFailure, UnavailableLaunchWarning};
+use crate::launch::dialogs::{
+    status_launch_failed_prompt_overlay, unavailable_launch_prompt_overlay,
+};
 use crate::live_match::data::{MatchPhase, indicator_detail};
 use crate::login::LoginMessage;
 use crate::login::dialogs::{
@@ -23,8 +24,8 @@ use crate::login::dialogs::{
 };
 use crate::widgets::theme::{self, button, text};
 use crate::widgets::{
-    account_avatar, anchored_popover, anchored_popover_above, balances_unavailable,
-    currency_balance_display, spinner, wallet_skeleton,
+    account_avatar, anchored_popover, balances_unavailable, currency_balance_display, spinner,
+    wallet_skeleton,
 };
 use crate::{
     Dialog, ImageViewerImage, LoadoutTab, MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange,
@@ -34,13 +35,10 @@ use crate::{
 
 /// Without its one-pixel border line.
 const SIDEBAR_WIDTH: f32 = 231.0;
-const ACCOUNT_SWITCHER_WIDTH: f32 = SIDEBAR_WIDTH - 32.0;
+pub(super) const ACCOUNT_SWITCHER_WIDTH: f32 = SIDEBAR_WIDTH - 32.0;
 const ACCOUNT_SWITCHER_MENU_TOP_OFFSET: f32 = 60.0;
 const ACCOUNT_SWITCHER_MENU_WIDTH: f32 = 280.0;
 const POPOVER_BORDER: Color = iced::color!(0x2E3542);
-const STATUS_MENU_WIDTH: f32 = 280.0;
-const STATUS_MENU_GAP: f32 = 4.0;
-const OPEN_CONTROL_BORDER: Color = iced::color!(0x3A4250);
 /// Between the Live Match indicator and the status control, tighter than the sidebar's 28 so
 /// they read as one group.
 const MATCH_STATUS_GAP: f32 = 8.0;
@@ -342,87 +340,6 @@ impl PrimeApp {
             })
             .on_press(Message::TabSelected(Tab::LiveMatch))
             .into(),
-        )
-    }
-
-    /// What friends see, and the menu to change it. Before a launch it picks the status the launch
-    /// starts with.
-    fn status_control(&self) -> Option<Element<'_, Message>> {
-        if !self.status_control_visible() {
-            return None;
-        }
-        let status = self.state.presence_status;
-        let is_open = self.launch.status_menu_open;
-
-        let control = button(
-            row![
-                container(presence_mark(status)).center_x(14).center_y(14),
-                text(presence_label(status))
-                    .size(13)
-                    .font(theme::SEMIBOLD_FONT)
-                    .width(Length::Fill),
-                theme::icon(theme::Icon::ChevronsUpDown, 15.0, theme::MUTED),
-            ]
-            .spacing(10)
-            // The design's row; the 13px label alone is a little shorter.
-            .height(16)
-            .align_y(alignment::Vertical::Center),
-        )
-        .padding([10, 12])
-        .width(Length::Fill)
-        .style(move |_, button_status| status_control_style(button_status, is_open))
-        .on_press(Message::Launch(LaunchMessage::ToggleStatusMenu));
-
-        Some(anchored_popover_above(
-            control,
-            self.status_menu(),
-            is_open,
-            STATUS_MENU_GAP,
-            // Negative, so the wider menu lines up with the control's left edge.
-            ACCOUNT_SWITCHER_WIDTH - STATUS_MENU_WIDTH,
-        ))
-    }
-
-    fn status_menu(&self) -> Element<'_, Message> {
-        let current = self.state.presence_status;
-        let mut menu = column![].spacing(1).width(Length::Fill);
-        for status in PresenceStatus::ALL {
-            menu = menu.push(status_menu_item(status, status == current));
-        }
-        menu = menu
-            .push(
-                container(
-                    container(space())
-                        .width(Length::Fill)
-                        .height(1)
-                        .style(|_| filled(theme::LINE)),
-                )
-                .padding(Padding {
-                    top: 8.0,
-                    ..Padding::ZERO
-                }),
-            )
-            .push(
-                container(
-                    text(if self.launch.chat_proxy.is_some() {
-                        "Applies right away. Your next launch starts the same way."
-                    } else {
-                        "Your next launch starts this way."
-                    })
-                    .size(12)
-                    .color(theme::FAINT)
-                    .line_height(iced::widget::text::LineHeight::Absolute(17.0.into())),
-                )
-                .padding([8, 10])
-                .width(Length::Fill),
-            );
-
-        // Opaque, so clicks on its gaps don't reach the page it overhangs.
-        opaque(
-            container(menu)
-                .padding(6)
-                .width(STATUS_MENU_WIDTH)
-                .style(popover_style),
         )
     }
 
@@ -1034,7 +951,7 @@ pub(super) fn popover_style(_: &Theme) -> iced::widget::container::Style {
     }
 }
 
-fn menu_item_style(
+pub(super) fn menu_item_style(
     status: iced::widget::button::Status,
     is_selected: bool,
 ) -> iced::widget::button::Style {
@@ -1053,107 +970,6 @@ fn menu_item_style(
         background,
         text_color: theme::TEXT,
         border: iced::border::rounded(7),
-        ..Default::default()
-    }
-}
-
-pub(super) fn presence_label(status: PresenceStatus) -> &'static str {
-    match status {
-        PresenceStatus::Online => "Online",
-        PresenceStatus::Mobile => "Mobile",
-        PresenceStatus::Invisible => "Invisible",
-    }
-}
-
-fn presence_description(status: PresenceStatus) -> &'static str {
-    match status {
-        PresenceStatus::Online => "Friends see you as usual.",
-        PresenceStatus::Mobile => "Friends see you on Riot Mobile, not in game.",
-        PresenceStatus::Invisible => "Friends see you offline. You can still message them.",
-    }
-}
-
-pub(super) fn presence_mark(status: PresenceStatus) -> Element<'static, Message> {
-    match status {
-        PresenceStatus::Online => container(space())
-            .width(9)
-            .height(9)
-            .style(|_| filled(theme::OK).border(iced::border::rounded(4.5)))
-            .into(),
-        PresenceStatus::Mobile => theme::icon(theme::Icon::Smartphone, 14.0, theme::MUTED),
-        PresenceStatus::Invisible => container(space())
-            .width(10)
-            .height(10)
-            .style(|_| iced::widget::container::Style {
-                border: iced::Border {
-                    color: theme::MUTED,
-                    width: 3.0,
-                    radius: 5.0.into(),
-                },
-                ..Default::default()
-            })
-            .into(),
-    }
-}
-
-fn status_menu_item(status: PresenceStatus, is_selected: bool) -> Element<'static, Message> {
-    // The design's line heights; the theme's relative 1.21 comes out a pixel short.
-    let title = text(presence_label(status))
-        .size(13)
-        .line_height(iced::widget::text::LineHeight::Absolute(16.0.into()))
-        .font(if is_selected {
-            theme::SEMIBOLD_FONT
-        } else {
-            theme::BODY_FONT
-        });
-    // Only the selected item has one; the others' text runs to the item's edge.
-    let check = is_selected.then(|| theme::icon(theme::Icon::Check, 15.0, theme::TEXT));
-
-    button(
-        row![
-            container(presence_mark(status)).center_x(15).center_y(18),
-            column![
-                title,
-                text(presence_description(status))
-                    .size(12)
-                    .line_height(iced::widget::text::LineHeight::Absolute(15.0.into()))
-                    .color(theme::MUTED)
-            ]
-            .spacing(2)
-            .width(Length::Fill),
-            check,
-        ]
-        .spacing(10)
-        .align_y(alignment::Vertical::Top),
-    )
-    .padding([8, 10])
-    .width(Length::Fill)
-    .style(move |_, button_status| menu_item_style(button_status, is_selected))
-    .on_press(Message::Launch(LaunchMessage::PresenceStatusPicked(status)))
-    .into()
-}
-
-fn status_control_style(
-    status: iced::widget::button::Status,
-    is_open: bool,
-) -> iced::widget::button::Style {
-    let raised = is_open
-        || matches!(
-            status,
-            iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed
-        );
-    iced::widget::button::Style {
-        background: Some(if raised { theme::RAISED } else { theme::BG }.into()),
-        text_color: theme::TEXT,
-        border: iced::Border {
-            color: if raised {
-                OPEN_CONTROL_BORDER
-            } else {
-                theme::LINE
-            },
-            width: 1.0,
-            radius: 10.0.into(),
-        },
         ..Default::default()
     }
 }
@@ -1606,34 +1422,6 @@ fn preset_name_prompt_overlay<'a>(
     )
 }
 
-fn unavailable_launch_prompt_overlay(warning: &UnavailableLaunchWarning) -> Element<'_, Message> {
-    dialog(
-        480.0,
-        None,
-        format!("Launch {} anyway?", warning.display_name),
-        Some("Switching accounts restarts Riot Client and VALORANT.".to_string()),
-        Some(column![dialog_note(
-            theme::Icon::Swords,
-            theme::ACCENT,
-            warning.reason.as_str(),
-        )]),
-        vec![
-            dialog_button(
-                "Cancel",
-                Some(Message::Launch(LaunchMessage::CancelUnavailableLaunch)),
-            ),
-            dialog_action(
-                theme::Icon::Play,
-                "Launch anyway",
-                theme::danger_button_style,
-                Some(Message::Launch(LaunchMessage::LaunchAnyway(
-                    warning.account_id,
-                ))),
-            ),
-        ],
-    )
-}
-
 fn quit_prompt_overlay(action: QuitAction) -> Element<'static, Message> {
     let (title, doing, label) = match action {
         QuitAction::Exit => ("Quit Prime?", "Quitting", "Quit"),
@@ -1659,41 +1447,6 @@ fn quit_prompt_overlay(action: QuitAction) -> Element<'static, Message> {
                 label,
                 theme::danger_button_style,
                 Some(Message::ConfirmQuit),
-            ),
-        ],
-    )
-}
-
-fn status_launch_failed_prompt_overlay(failure: &StatusLaunchFailure) -> Element<'_, Message> {
-    let (step, effect) = match failure.status {
-        PresenceStatus::Mobile => ("CAN\u{2019}T SHOW AS MOBILE", "shows you as mobile"),
-        _ => ("CAN\u{2019}T GO INVISIBLE", "makes you invisible"),
-    };
-    dialog(
-        480.0,
-        Some((step.to_string(), theme::GOLD)),
-        format!("Launch {} online?", failure.display_name),
-        Some(format!(
-            "Prime couldn\u{2019}t start the chat proxy that {effect}, so friends would see you \
-             online."
-        )),
-        Some(column![dialog_note(
-            theme::Icon::TriangleAlert,
-            theme::GOLD,
-            failure.error.as_str(),
-        )]),
-        vec![
-            dialog_button(
-                "Cancel",
-                Some(Message::Launch(LaunchMessage::CancelStatusLaunch)),
-            ),
-            dialog_action(
-                theme::Icon::Play,
-                "Launch online",
-                theme::danger_button_style,
-                Some(Message::Launch(LaunchMessage::LaunchOnline(
-                    failure.account_id,
-                ))),
             ),
         ],
     )

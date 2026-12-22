@@ -1,5 +1,8 @@
 //! Launching VALORANT as a saved account, and the chat proxy launches go through.
 
+pub(crate) mod dialogs;
+pub(crate) mod status_menu;
+
 use iced::Task;
 use riot::chat_proxy::{ChatProxy, PresenceStatus};
 use riot::launch::{check_riot_client_window_visible, start_chat_proxy, valorant_is_running};
