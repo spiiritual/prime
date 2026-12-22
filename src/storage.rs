@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use ::login::AccountId;
+use aim::game::AimTrainerState;
 use platform::UnknownFields;
 use platform::files::{replace_file_atomically, write_synced};
 use riot::chat_proxy::PresenceStatus;
@@ -12,8 +14,6 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::account::AccountProfile;
-use ::login::AccountId;
-use aim::game::AimTrainerState;
 
 const STORAGE_VERSION: u32 = 1;
 

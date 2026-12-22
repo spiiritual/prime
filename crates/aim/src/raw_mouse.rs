@@ -314,7 +314,8 @@ pub struct Reader {
 }
 
 impl Reader {
-    /// Starts reading raw mouse input for `take_input`, or returns `None` if it couldn't.
+    /// Starts reading raw mouse input for `take_input`, or returns `None` if it couldn't, and
+    /// always until `real_pc::allow()` is called.
     pub fn start() -> Option<Self> {
         // Tests must never register for the real mouse's raw input.
         if !real_pc::allowed() {
