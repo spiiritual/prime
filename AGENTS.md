@@ -217,8 +217,8 @@ accounts at startup; `transfer.rs` export and import; `presets.rs` (and `presets
 settings. It uses no iced or UI. The app writes `::accounts::` with the leading colons.
 
 `src/`: the app, one folder per feature. `lib.rs` holds the state, `Message`, the subscription and
-`run`; `app.rs` startup, Escape and popovers, and how `PrimeApp` handles every `Message` but login's
-and Aim Trainer's (tabs, accounts, settings and presets, Shop, Loadout, Live Match, launching, updates
+`run`; `app.rs` startup, Escape and popovers, and how `PrimeApp` handles every `Message` but login's,
+launching's and Aim Trainer's (tabs, accounts, settings and presets, Shop, Loadout, Live Match, updates
 and storage); `app_data.rs` the helpers features share.
 Within a feature, views draw what `PrimeApp` holds and the data files load it, on top of the
 `accounts`, `login` and `riot` crates.
@@ -228,6 +228,10 @@ Within a feature, views draw what `PrimeApp` holds and the data files load it, o
 - `login/`: adding, re-capturing, importing and exporting accounts. `mod.rs` has `LoginUi` (its
   state), `LoginMessage` and what launching shares with it; `capture.rs` adding and re-capturing;
   `transfer.rs` export, import and the redirect-token import; `dialogs.rs` their dialogs.
+- `launch/`: launching VALORANT as a saved account. `mod.rs` has `LaunchUi` (its state),
+  `LaunchMessage`, the check before a launch and the chat proxy launches go through;
+  `dialogs.rs` the launch-anyway and launch-online dialogs; `status_menu.rs` the sidebar's status
+  control and its menu.
 - `settings/`: `pages.rs` the Settings pages and `view.rs` the controls on them.
 - `aim_trainer/`: `mod.rs` runs the Aim Trainer and `view.rs` draws it.
 - `shell/`: `mod.rs` the header, sidebar, status bar and dialogs; `tabs.rs` picks each tab's view and
