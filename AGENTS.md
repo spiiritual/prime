@@ -114,7 +114,7 @@ polls every 30 minutes so sessions keep refreshing; the tray menu quits), Live M
 (fetched at startup), image cache size and clearing, Export logs, app updates, experiments, and a Riot redirect-token
 import as an advanced fallback for API access.
 
-Settings is one page per section, picked from a nav beside it, each setting a row with its control on the right (`screens/settings_pages.rs`). General:
+Settings is one page per section, picked from a nav beside it, each setting a row with its control on the right (`src/settings/pages.rs`). General:
 the tray switch and the Riot Client path, saved as soon as it's empty or names a file, with no Save
 button. Status: the chat proxy switch and the status friends see. Live Match: its skin columns.
 Storage: the data folder, image cache size and clearing, and Export logs. About & updates: app updates, the beta
@@ -200,7 +200,7 @@ chat proxy) and the chat proxy for the invisible status (`chat_proxy/`). Its tes
 in `crates/riot/tests/fixtures/`.
 
 `crates/aim/src/`: the Aim Trainer's game and saved settings (`game.rs`), and raw mouse input and the
-cursor clip (`raw_mouse.rs`). It uses no iced; `src/ui/aim.rs` converts its types and runs the
+cursor clip (`raw_mouse.rs`). It uses no iced; `src/aim_trainer/mod.rs` converts its types and runs the
 reader as a subscription.
 
 `crates/login/src/`: signing in as a Riot account. `lib.rs` has `AccountId`, `AuthSession` and
@@ -216,15 +216,21 @@ and penalties; `storage.rs` `accounts.json` and `storage::EXPERIMENTS`; `loading
 accounts at startup; `transfer.rs` export and import; `presets.rs` (and `presets/`) saved VALORANT
 settings. It uses no iced or UI. The app writes `::accounts::` with the leading colons.
 
-Within `prime`, dependencies run one way: `src/ui/data` → `src/ui/app.rs` → views, all of them on
-top of the `accounts`, `login` and `riot` crates.
+`src/`: the app, one folder per feature. `lib.rs` holds the state, `Message`, the subscription and
+`run`; `app.rs` how `PrimeApp` handles each `Message`; `app_data.rs` the helpers features share.
+Within a feature, views draw what `PrimeApp` holds and the data files load it, on top of the
+`accounts`, `login` and `riot` crates.
 
-- `src/ui/data/`: async loaders and view models for Shop, Loadout, Battle Pass, account details,
-  images and settings profiles.
-- `src/ui/app.rs`: how `PrimeApp` handles each `Message`. `src/ui/mod.rs` holds the state, `Message` and
-  the subscription.
-- Views: `src/ui/screens/*` (one per tab), `src/ui/shell.rs` (header, status bar, dialogs) and
-  `src/ui/components.rs` (shared widgets).
+- `accounts/`, `shop/`, `loadout/`, `live_match/` and `presets/` (saved VALORANT settings):
+  `view.rs` is the screen; `data.rs` (`details.rs` for accounts) its async loaders and view models.
+- `settings/`: `pages.rs` the Settings pages and `view.rs` the controls on them.
+- `aim_trainer/`: `mod.rs` runs the Aim Trainer and `view.rs` draws it.
+- `shell/`: `mod.rs` the header, sidebar, status bar and dialogs; `tabs.rs` picks each tab's view and
+  holds what Shop and Loadout show when they can't load yet; `tray.rs` the tray icon.
+- `widgets/`: `mod.rs` shared widgets, `theme.rs` colours, fonts and icons, and `image_assets.rs`
+  content catalogs and cached art.
+
+The app writes `::accounts::` for the crate; `crate::accounts` is the Accounts feature.
 
 Local data: `%APPDATA%\spiiritual\prime\config\` holds `accounts.json`, `launcher-backups\` and
 `settings-profiles\`. Downloaded images go in `%LOCALAPPDATA%\spiiritual\prime\cache\images\`.
@@ -299,11 +305,11 @@ written.
 
 ## Tests
 
-- Tests that drive `PrimeApp` through messages live in `src/ui/tests/`, one file per area, with shared
+- Tests that drive `PrimeApp` through messages live in `src/tests/`, one file per area, with shared
   helpers such as `test_app` in `mod.rs`. Tests of one module's functions live with that module: in an
   inline `mod tests` block, or in a sibling `<module>/tests.rs` (`#[cfg(test)] mod tests;`) once they're
   about half the file. A crate's tests live in that crate. Fixtures for a type live with its tests,
-  `pub(in crate::ui)` when the UI tests use them; one in another crate is `pub` behind that crate's
+  `pub(crate)` when the app's tests use them; one in another crate is `pub` behind that crate's
   `test-support` feature.
 - `app.update` returns lazy `Task`s. Tests assert on state and `task.units()` and never run a task.
 - Build apps with `test_app(tempdir)`, and point `app.image_cache` at a tempdir when a test could touch

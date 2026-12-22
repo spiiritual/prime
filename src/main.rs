@@ -23,7 +23,7 @@ fn main() -> iced::Result {
     platform::logging::init();
     platform::real_pc::allow();
     log::info!("Real PC access allowed: {}", platform::real_pc::allowed());
-    let result = prime::ui::run();
+    let result = prime::run();
     log::info!("Prime exited: {result:?}");
     // Windows may keep a cursor clip after exit, so every clean exit frees it.
     aim::raw_mouse::release_cursor();
