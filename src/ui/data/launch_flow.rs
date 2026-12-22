@@ -3,66 +3,6 @@ use crate::launch::{VALORANT_OPEN_POLL_INTERVAL, VALORANT_OPEN_TIMEOUT, wait_for
 use crate::login::requests;
 use crate::login::session::{reauth_launcher_backup, resolve_session_shard};
 
-#[derive(Clone, Debug)]
-pub(in crate::ui) struct LoadedAccounts {
-    pub(in crate::ui) state: StoredState,
-    /// Accounts whose launcher session was captured by an older Riot Client and was removed.
-    pub(in crate::ui) removed_legacy_sessions: Vec<String>,
-    pub(in crate::ui) legacy_cleanup_error: Option<String>,
-}
-
-/// Loads saved accounts and removes launcher sessions captured by older Riot Client versions,
-/// which can no longer be restored or reauthenticated.
-pub(in crate::ui) fn load_accounts(repo: &AccountRepository) -> Result<LoadedAccounts, String> {
-    let mut state = repo.load().map_err(|error| error.to_string())?;
-    let removed_slots = match remove_legacy_launcher_backups(repo.launcher_backups_dir()) {
-        Ok(removed_slots) => removed_slots,
-        Err(error) => {
-            return Ok(LoadedAccounts {
-                state,
-                removed_legacy_sessions: Vec::new(),
-                legacy_cleanup_error: Some(error.to_string()),
-            });
-        }
-    };
-
-    let mut removed_legacy_sessions = Vec::new();
-    for account in &mut state.accounts {
-        if account.launcher_session.as_ref().is_some_and(|backup| {
-            removed_slots
-                .iter()
-                .any(|slot| backup.data_dir.starts_with(slot))
-        }) {
-            account.launcher_session = None;
-            removed_legacy_sessions.push(account.summary());
-        }
-    }
-
-    let mut legacy_cleanup_error = if removed_legacy_sessions.is_empty() {
-        None
-    } else {
-        repo.save(&state).err().map(|error| error.to_string())
-    };
-
-    let referenced_data_dirs = state
-        .accounts
-        .iter()
-        .filter_map(|account| account.launcher_session.as_ref())
-        .map(|backup| backup.data_dir.clone())
-        .collect::<Vec<_>>();
-    if let Err(error) =
-        remove_unreferenced_launcher_backups(repo.launcher_backups_dir(), &referenced_data_dirs)
-    {
-        legacy_cleanup_error.get_or_insert(error.to_string());
-    }
-
-    Ok(LoadedAccounts {
-        state,
-        removed_legacy_sessions,
-        legacy_cleanup_error,
-    })
-}
-
 pub(in crate::ui) async fn launch_account(
     riot_client_path: Option<PathBuf>,
     chat_proxy_port: Option<u16>,
@@ -411,15 +351,12 @@ impl CapturedAccountDraft {
 pub(in crate::ui) mod tests {
     use super::*;
     use std::fs;
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
 
     use tempfile::tempdir;
 
-    use crate::account::AccountProfile;
+    use crate::login::LauncherSessionBackup;
     use crate::login::files::LauncherSessionError;
-    use crate::login::{AccountId, LauncherSessionBackup};
-    use crate::riot::region::Shard;
-    use crate::storage::{AccountRepository, StoredState};
 
     #[test]
     fn require_launcher_session_rejects_missing_backup() {
@@ -473,105 +410,6 @@ pub(in crate::ui) mod tests {
     }
 
     #[test]
-    fn loading_accounts_removes_unreferenced_backup_slots() {
-        let dir = tempdir().expect("temp dir");
-        let repo = AccountRepository::new(dir.path().join("accounts.json"));
-        let backup_root = repo.launcher_backups_dir();
-        let account = account_with_backup(
-            &backup_root,
-            "Current",
-            "psl:
-        authorization:
-            riot-client:
-                refresh_token: \"refresh-value\"
-    ",
-        );
-        let orphaned_slot = backup_root.join(AccountId::new().to_string());
-        fs::create_dir_all(orphaned_slot.join("Data")).expect("orphaned slot");
-        let mut state = StoredState::default();
-        state.push_account(account.clone());
-        repo.save(&state).expect("save state");
-
-        let loaded = load_accounts(&repo).expect("load accounts");
-
-        assert!(!orphaned_slot.exists());
-        assert!(backup_root.join(account.id.to_string()).exists());
-        assert_eq!(
-            loaded.state.accounts[0].launcher_session,
-            account.launcher_session
-        );
-    }
-
-    #[test]
-    fn loading_accounts_removes_legacy_launcher_sessions() {
-        let dir = tempdir().expect("temp dir");
-        let repo = AccountRepository::new(dir.path().join("accounts.json"));
-        let backup_root = repo.launcher_backups_dir();
-        let legacy = account_with_backup(
-            &backup_root,
-            "Legacy",
-            "riot-login:
-      persist:
-        session:
-          cookies:
-            - name: \"ssid\"
-              value: \"ssid-value\"
-    ",
-        );
-        let current = account_with_backup(
-            &backup_root,
-            "Current",
-            "psl:
-        authorization:
-            riot-client:
-                refresh_token: \"refresh-value\"
-    ",
-        );
-        let legacy_slot = backup_root.join(legacy.id.to_string());
-        let orphaned_legacy_slot = backup_root.join(AccountId::new().to_string());
-        fs::create_dir_all(orphaned_legacy_slot.join("Data")).expect("orphaned slot");
-        fs::write(
-            orphaned_legacy_slot
-                .join("Data")
-                .join("RiotGamesPrivateSettings.yaml"),
-            "riot-login:
-      persist:
-        session:
-          cookies:
-            - name: \"ssid\"
-              value: \"old\"
-    ",
-        )
-        .expect("orphaned settings");
-        let mut state = StoredState::default();
-        state.push_account(legacy.clone());
-        state.push_account(current.clone());
-        repo.save(&state).expect("save state");
-
-        let loaded = load_accounts(&repo).expect("load accounts");
-
-        assert_eq!(loaded.removed_legacy_sessions, vec![legacy.summary()]);
-        assert_eq!(loaded.legacy_cleanup_error, None);
-        assert!(!legacy_slot.exists());
-        assert!(!orphaned_legacy_slot.exists());
-        let find = |state: &StoredState, id| {
-            state
-                .accounts
-                .iter()
-                .find(|account| account.id == id)
-                .cloned()
-                .expect("account")
-        };
-        assert_eq!(find(&loaded.state, legacy.id).launcher_session, None);
-        assert_eq!(
-            find(&loaded.state, current.id).launcher_session,
-            current.launcher_session
-        );
-        let saved = repo.load().expect("reload saved state");
-        assert_eq!(find(&saved, legacy.id).launcher_session, None);
-    }
-
-    #[test]
     fn a_login_capture_waits_while_riot_client_kept_no_login() {
         assert!(is_pending_launcher_capture_error(
             &LauncherSessionError::PrivateSettingsNotFound
@@ -582,25 +420,5 @@ pub(in crate::ui) mod tests {
         assert!(!is_pending_launcher_capture_error(
             &LauncherSessionError::DifferentAccountSignedIn
         ));
-    }
-
-    pub(in crate::ui) fn account_with_backup(
-        backup_root: &Path,
-        name: &str,
-        settings: &str,
-    ) -> AccountProfile {
-        let mut account = AccountProfile::new(name, Shard::Na).expect("account");
-        let data_dir = backup_root.join(account.id.to_string()).join("Data");
-        fs::create_dir_all(&data_dir).expect("backup data dir");
-        fs::write(data_dir.join("RiotGamesPrivateSettings.yaml"), settings).expect("settings");
-        account
-            .attach_launcher_session(LauncherSessionBackup {
-                data_dir,
-                captured_at_unix: 100,
-                puuid: format!("{name}-puuid"),
-                unknown: Default::default(),
-            })
-            .expect("attach backup");
-        account
     }
 }

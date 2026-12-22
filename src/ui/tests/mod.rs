@@ -16,8 +16,7 @@ use super::data::game_settings::{
     AppliedGameSettingsResult, RestoredGameSettingsResult, SavedGameSettingsResult,
 };
 use super::data::launch_flow::CapturedAccountDraft;
-use super::data::launch_flow::tests::account_with_backup;
-use super::data::launch_flow::{LaunchAccountResult, load_accounts};
+use super::data::launch_flow::LaunchAccountResult;
 use super::data::live_match::{
     LiveMatch, LiveMatchError, LiveMatchResult, MatchPhase, shown_weapons,
 };
@@ -35,6 +34,8 @@ use super::{
     status_visible_at,
 };
 use crate::account::{AccountPenaltyStatus, AccountProfile, CompetitiveRank};
+use crate::account_loading::load_accounts;
+use crate::account_loading::tests::account_with_backup;
 use crate::game_settings::{
     GameSettingsProfileMetadata, GameSettingsProfilePurpose, GameSettingsProfileSummary,
 };

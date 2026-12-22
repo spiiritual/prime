@@ -15,8 +15,7 @@ use crate::launch::{
 use crate::login::files::{
     CapturedLauncherSession, LauncherSessionError, apply_launcher_session_backup,
     capture_current_launcher_session, clear_existing_launcher_data_dirs,
-    remove_launcher_session_backup, remove_legacy_launcher_backups,
-    remove_unreferenced_launcher_backups, sync_current_launcher_session_backup,
+    remove_launcher_session_backup, sync_current_launcher_session_backup,
     sync_signed_in_launcher_session,
 };
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
@@ -32,7 +31,7 @@ use crate::riot::models::{
     PlayerPenaltiesResponse, StoreBundle, StoreOffer, StorefrontResponse, WalletResponse,
 };
 use crate::riot::region::{Shard, ValorantRegion};
-use crate::storage::{AccountRepository, StoredState};
+use crate::storage::StoredState;
 
 use crate::login::session::ApiIdentity;
 

@@ -23,6 +23,7 @@ use crate::storage::{AccountRepository, StoredState};
 use crate::updater::{AvailableUpdate, UpdateCheckOutcome};
 use aim::{AimMessage, AimTrainerTab};
 
+use crate::account_loading::LoadedAccounts;
 use crate::game_settings::GameSettingsProfileMetadata;
 use data::account_details::{
     AccountActivityCheck, AccountAvailability, AccountAvailabilityRefresh, AccountRanksResult,
@@ -33,7 +34,7 @@ use data::game_settings::{
 };
 use data::image_assets::PlayerCardArt;
 use data::launch_flow::CapturedAccountDraft;
-use data::launch_flow::{LaunchAccountResult, LoadedAccounts};
+use data::launch_flow::LaunchAccountResult;
 use data::live_match::{LiveMatch, LiveMatchError, LiveMatchResult};
 use data::loadout::{LoadoutResult, LoadoutSummary};
 use data::shop::{StoreSummary, StorefrontResult};
