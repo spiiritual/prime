@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use iced::futures::try_join;
+use tokio::try_join;
 use serde::{Deserialize, de::DeserializeOwned};
 use thiserror::Error;
 
