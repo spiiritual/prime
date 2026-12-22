@@ -503,3 +503,33 @@ fn unix_now() -> i64 {
             i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX)
         })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_converters_keep_each_side_in_its_place() {
+        let arena = area(Rectangle {
+            x: 1.0,
+            y: 2.0,
+            width: 3.0,
+            height: 4.0,
+        });
+        assert_eq!(
+            (arena.x, arena.y, arena.width, arena.height),
+            (1.0, 2.0, 3.0, 4.0)
+        );
+
+        let bounds = rectangle(raw_mouse::Area {
+            x: 5.0,
+            y: 6.0,
+            width: 7.0,
+            height: 8.0,
+        });
+        assert_eq!(
+            (bounds.x, bounds.y, bounds.width, bounds.height),
+            (5.0, 6.0, 7.0, 8.0)
+        );
+    }
+}
