@@ -18,14 +18,14 @@ jobs:
       - run: cargo test --workspace
       # --workspace builds with every crate's features together, which hides one a crate only gets
       # because another turns it on. --all-targets likewise turns on dev-dependency features for the
-      # library, so each crate is also checked without it.
+      # library, so each crate, and the app at the root, is also checked without it.
       - name: Check each crate on its own
         run: |
           $failed = @()
-          foreach ($crate in Get-ChildItem crates -Directory) {
-            cargo check -p $crate.Name --all-targets
+          foreach ($crate in @('prime') + (Get-ChildItem crates -Directory).Name) {
+            cargo check -p $crate --all-targets
             $ok = $LASTEXITCODE -eq 0
-            cargo check -p $crate.Name
-            if (-not $ok -or $LASTEXITCODE -ne 0) { $failed += $crate.Name }
+            cargo check -p $crate
+            if (-not $ok -or $LASTEXITCODE -ne 0) { $failed += $crate }
           }
           if ($failed) { throw "cargo check failed for: $($failed -join ', ')" }
