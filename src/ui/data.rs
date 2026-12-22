@@ -9,13 +9,10 @@ use crate::account::{
     non_empty_string,
 };
 use crate::image_cache::ImageCache;
-use crate::launch::{
-    close_riot_client_processes, close_riot_processes, launch_riot_login_capture, launch_valorant,
-};
+use crate::launch::{close_riot_client_processes, close_riot_processes, launch_riot_login_capture};
 use crate::login::files::{
-    CapturedLauncherSession, LauncherSessionError, apply_launcher_session_backup,
-    capture_current_launcher_session, clear_existing_launcher_data_dirs,
-    remove_launcher_session_backup, sync_current_launcher_session_backup,
+    CapturedLauncherSession, LauncherSessionError, capture_current_launcher_session,
+    clear_existing_launcher_data_dirs, remove_launcher_session_backup,
     sync_signed_in_launcher_session,
 };
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};

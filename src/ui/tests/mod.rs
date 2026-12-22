@@ -16,7 +16,6 @@ use super::data::game_settings::{
     AppliedGameSettingsResult, RestoredGameSettingsResult, SavedGameSettingsResult,
 };
 use super::data::launch_flow::CapturedAccountDraft;
-use super::data::launch_flow::LaunchAccountResult;
 use super::data::live_match::{
     LiveMatch, LiveMatchError, LiveMatchResult, MatchPhase, shown_weapons,
 };
@@ -42,6 +41,7 @@ use crate::game_settings::{
 use crate::login::files::CapturedLauncherSession;
 use crate::login::session::ApiIdentity;
 use crate::login::session::tests::redirect_url_for_subject;
+use crate::login::switch::LaunchAccountResult;
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::riot::chat_proxy::{ChatProxy, PresenceStatus};
 use crate::riot::region::{Shard, ValorantRegion};

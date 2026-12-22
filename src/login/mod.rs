@@ -5,6 +5,7 @@ pub mod input;
 pub mod requests;
 pub mod riot_client;
 pub mod session;
+pub mod switch;
 
 use std::fmt;
 use std::path::PathBuf;

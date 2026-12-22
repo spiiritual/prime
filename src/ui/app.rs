@@ -11,6 +11,7 @@ use crate::login::files::{
     CapturedLauncherSession, adopt_launcher_session_backup, remove_launcher_session_backup,
 };
 use crate::login::requests::{RedirectTokens, parse_redirect_tokens};
+use crate::login::switch::{PreviousAccountSync, launch_account};
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::secret_clipboard::copy_secret_text;
 use crate::storage::{AccountRepository, StoredState};
@@ -30,8 +31,8 @@ use super::data::image_assets::{
     cache_player_card_art, cache_rank_icons, fetch_current_client_version,
 };
 use super::data::launch_flow::{
-    PreviousAccountSync, finish_account_capture, finish_verified_launcher_session_login,
-    launch_account, prepare_login_capture, start_current_account_capture,
+    finish_account_capture, finish_verified_launcher_session_login, prepare_login_capture,
+    start_current_account_capture,
 };
 use super::data::live_match::{LiveMatchError, fetch_live_match, pick_shown_weapon, shown_weapons};
 use super::data::loadout::fetch_loadout;

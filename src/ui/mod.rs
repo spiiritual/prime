@@ -25,6 +25,7 @@ use aim::{AimMessage, AimTrainerTab};
 
 use crate::account_loading::LoadedAccounts;
 use crate::game_settings::GameSettingsProfileMetadata;
+use crate::login::switch::LaunchAccountResult;
 use data::account_details::{
     AccountActivityCheck, AccountAvailability, AccountAvailabilityRefresh, AccountRanksResult,
     RefreshedApiContext, RefreshedProfileIdentity,
@@ -34,7 +35,6 @@ use data::game_settings::{
 };
 use data::image_assets::PlayerCardArt;
 use data::launch_flow::CapturedAccountDraft;
-use data::launch_flow::LaunchAccountResult;
 use data::live_match::{LiveMatch, LiveMatchError, LiveMatchResult};
 use data::loadout::{LoadoutResult, LoadoutSummary};
 use data::shop::{StoreSummary, StorefrontResult};
@@ -1049,7 +1049,7 @@ enum Message {
     /// previous login could not be saved.
     LoginCapturePrepared {
         target: LoginCaptureTarget,
-        result: Result<data::launch_flow::PreviousAccountSync, String>,
+        result: Result<crate::login::switch::PreviousAccountSync, String>,
     },
     CancelLoginCapture,
     /// Whether VALORANT was running when the add or re-capture prompt opened.
