@@ -81,7 +81,8 @@ pub(crate) struct GameStart {
     update_progress: String,
     /// Since when nothing but its own auto-start has held Riot Client up.
     ready_since: Option<Duration>,
-    /// Whether Riot Client may be starting the game by itself since then.
+    /// Whether Riot Client may be starting the game by itself. Once true it stays so, since a
+    /// failed look can come between that start and the game running.
     may_auto_start: bool,
     /// What it said about that at the last look.
     said_auto_start: bool,
@@ -260,7 +261,7 @@ impl GameStart {
 
         // Riot Client can only start the game from here on, and may stop saying it will as it does.
         let since = *self.ready_since.get_or_insert_with(|| {
-            self.may_auto_start = said_auto_start;
+            self.may_auto_start |= said_auto_start;
             now
         });
         self.may_auto_start |= riot_client.may_auto_start;
@@ -483,6 +484,26 @@ mod tests {
                 assert_eq!(look(&mut start, &later, 90), Step::SaveLogin);
             }
         }
+    }
+
+    #[test]
+    fn a_blip_while_riot_client_starts_the_game_does_not_ask_for_it_too() {
+        let auto = LaunchReadiness {
+            may_auto_start: true,
+            ..ready()
+        };
+        let blip = LaunchReadiness {
+            can_launch: false,
+            ..ready()
+        };
+        let mut start = GameStart::new(PUUID);
+        assert_eq!(look(&mut start, &auto, 0), STARTING);
+        assert_eq!(look(&mut start, &ready(), 1), STARTING);
+        assert_eq!(look(&mut start, &blip, 2), STARTING);
+        for second in 3..33 {
+            assert_eq!(look(&mut start, &ready(), second), STARTING);
+        }
+        assert_eq!(look(&mut start, &ready(), 33), Step::SaveLogin);
     }
 
     #[test]
