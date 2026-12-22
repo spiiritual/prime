@@ -54,7 +54,7 @@ pub(crate) fn masked_account_export_payload(payload: &str) -> String {
 
 impl PrimeApp {
     pub(super) fn request_export_account(&mut self, id: AccountId) -> Task<Message> {
-        if self.account_export_in_progress {
+        if self.login.account_export_in_progress {
             return Task::none();
         }
         let Some(account) = self
@@ -75,7 +75,7 @@ impl PrimeApp {
         let summary = account.summary();
         self.close_account_surfaces();
         self.set_status(Status::progress(format!("Exporting {summary}")));
-        self.account_export_in_progress = true;
+        self.login.account_export_in_progress = true;
 
         Task::perform(
             async move {
@@ -91,7 +91,7 @@ impl PrimeApp {
         &mut self,
         result: Result<AccountExportOutput, String>,
     ) -> Task<Message> {
-        self.account_export_in_progress = false;
+        self.login.account_export_in_progress = false;
         match result {
             Ok(export) => {
                 // The export dialog is the result.

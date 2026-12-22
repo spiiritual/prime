@@ -218,8 +218,8 @@ settings. It uses no iced or UI. The app writes `::accounts::` with the leading 
 
 `src/`: the app, one folder per feature. `lib.rs` holds the state, `Message`, the subscription and
 `run`; `app.rs` startup, Escape and popovers, and how `PrimeApp` handles every `Message` but login's
-(tabs, accounts, settings and presets, Shop, Loadout, Live Match, launching, updates and storage);
-`app_data.rs` the helpers features share.
+and Aim Trainer's (tabs, accounts, settings and presets, Shop, Loadout, Live Match, launching, updates
+and storage); `app_data.rs` the helpers features share.
 Within a feature, views draw what `PrimeApp` holds and the data files load it, on top of the
 `accounts`, `login` and `riot` crates.
 

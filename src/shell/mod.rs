@@ -25,11 +25,11 @@ use crate::widgets::{
     account_avatar, anchored_popover, anchored_popover_above, balances_unavailable,
     currency_balance_display, spinner, wallet_skeleton,
 };
-use crate::{Dialog, StatusKind, appear_progress, status_bar_visible, status_spinner_active};
 use crate::{
-    ImageViewerImage, LoadoutTab, MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange,
+    Dialog, ImageViewerImage, LoadoutTab, MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange,
     PresetNamePrompt, PresetNameTarget, PrimeApp, QuitAction, SettingsChange, StatusLaunchFailure,
-    Tab, UnavailableLaunchWarning,
+    StatusKind, Tab, UnavailableLaunchWarning, appear_progress, status_bar_visible,
+    status_spinner_active,
 };
 
 /// Without its one-pixel border line.

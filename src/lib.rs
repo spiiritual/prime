@@ -496,7 +496,6 @@ struct PrimeApp {
     logs_exporting: bool,
     /// A Settings "Fetch latest" or Shop "Try again" client version lookup is running.
     client_version_fetching: bool,
-    account_export_in_progress: bool,
     /// Whether `image_cache_usage` has been measured yet.
     image_cache_measured: bool,
     /// The bundle whose details are open while their item art downloads.

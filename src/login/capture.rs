@@ -659,7 +659,7 @@ impl PrimeApp {
     fn update_existing_captured_account(
         &mut self,
         account_id: AccountId,
-        draft: ::login::capture::CapturedAccountDraft,
+        draft: CapturedAccountDraft,
     ) -> Task<Message> {
         let backup = match adopt_launcher_session_backup(
             self.repo.launcher_backups_dir(),

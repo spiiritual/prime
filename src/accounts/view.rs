@@ -1055,7 +1055,7 @@ fn account_menu(app: &PrimeApp, account: &AccountProfile) -> Element<'static, Me
             Icon::Upload,
             "Export account",
             false,
-            (!app.account_export_in_progress).then_some(Message::Login(
+            (!app.login.account_export_in_progress).then_some(Message::Login(
                 LoginMessage::RequestExportAccount(account_id),
             )),
         ))

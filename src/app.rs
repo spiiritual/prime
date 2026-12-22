@@ -125,7 +125,6 @@ impl PrimeApp {
                 image_cache_clearing: false,
                 logs_exporting: false,
                 client_version_fetching: false,
-                account_export_in_progress: false,
                 image_cache_measured: false,
                 bundle_art_loading: None,
                 loading_frame: 0,

@@ -420,7 +420,7 @@ fn export_account_runs_once_at_a_time() {
             .units(),
         1
     );
-    assert!(app.account_export_in_progress);
+    assert!(app.login.account_export_in_progress);
     assert_eq!(
         app.update(Message::Login(LoginMessage::RequestExportAccount(first.id)))
             .units(),
@@ -430,5 +430,5 @@ fn export_account_runs_once_at_a_time() {
     let _ = app.update(Message::Login(LoginMessage::AccountExportPrepared(Err(
         "failed".to_string(),
     ))));
-    assert!(!app.account_export_in_progress);
+    assert!(!app.login.account_export_in_progress);
 }

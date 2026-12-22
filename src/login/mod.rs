@@ -26,6 +26,7 @@ pub(crate) struct LoginUi {
     pub(crate) import_account_input: String,
     pub(crate) import_account_in_progress: bool,
     pub(crate) exported_account: Option<AccountExportOutput>,
+    pub(crate) account_export_in_progress: bool,
     pub(crate) confirm_recapture_account: Option<AccountId>,
     /// Set while the add or re-capture prompt is open and VALORANT was found running, since
     /// continuing closes the game.
