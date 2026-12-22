@@ -9,6 +9,7 @@ pub mod launch;
 pub mod log_export;
 pub mod logging;
 pub mod raw_mouse;
+pub mod real_pc;
 pub mod riot;
 pub mod secret_clipboard;
 pub mod single_instance;

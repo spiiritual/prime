@@ -34,6 +34,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     RegisterClassW, SetCursorPos, WM_CLOSE, WM_DESTROY, WM_INPUT, WNDCLASSW,
 };
 
+use crate::real_pc;
+
 const GENERIC_DESKTOP: u16 = 0x01;
 const MOUSE: u16 = 0x02;
 /// `RI_MOUSE_LEFT_BUTTON_DOWN`.
@@ -107,7 +109,7 @@ pub fn take_input() -> Input {
 /// Holds the cursor on its current pixel, inside Prime, so a fast flick can't click elsewhere.
 pub fn hold_cursor() {
     // Tests must never clip the real cursor.
-    if cfg!(test) {
+    if !real_pc::allowed() {
         return;
     }
     let mut point = POINT::default();
@@ -130,7 +132,7 @@ pub fn hold_cursor() {
 /// beside the arena. Called from `update`, on the window's thread, while Prime is active.
 pub fn confine_cursor(area: Rectangle) {
     // Tests must never clip the real cursor.
-    if cfg!(test) {
+    if !real_pc::allowed() {
         return;
     }
     if let Some((clip, _)) = on_screen(area) {
@@ -146,7 +148,7 @@ pub fn confine_cursor(area: Rectangle) {
 /// window couldn't be found. Called like `confine_cursor`.
 pub fn recentre_cursor(area: Rectangle) -> Option<f64> {
     // Tests must never move the real cursor.
-    if cfg!(test) {
+    if !real_pc::allowed() {
         return None;
     }
     let (clip, scale) = on_screen(area)?;
@@ -192,7 +194,7 @@ fn on_screen(area: Rectangle) -> Option<(RECT, f32)> {
 /// The active window's top-left corner and its monitor's bounds, in the window's logical pixels.
 pub fn window_and_monitor() -> Option<(Point, Rectangle)> {
     // Tests have no window to move.
-    if cfg!(test) {
+    if !real_pc::allowed() {
         return None;
     }
     // SAFETY: the calls only read the window and monitor and write the local values passed to them.
@@ -290,7 +292,7 @@ fn follow(at: POINT, last: POINT, centre: POINT, clip: RECT) -> ((i32, i32), boo
 
 pub fn release_cursor() {
     // Tests must never touch the real cursor.
-    if cfg!(test) {
+    if !real_pc::allowed() {
         return;
     }
     let mut held = GRAB.lock().unwrap_or_else(|e| e.into_inner());
@@ -498,6 +500,15 @@ mod tests {
             follow(POINT { x: 200, y: 151 }, centre, centre, clip),
             ((0, 51), true)
         );
+    }
+
+    #[test]
+    fn the_cursor_is_left_alone_until_main_allows_it() {
+        assert_eq!(
+            recentre_cursor(Rectangle::with_size(iced::Size::new(100.0, 100.0))),
+            None
+        );
+        assert_eq!(window_and_monitor(), None);
     }
 
     #[test]

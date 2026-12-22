@@ -14,6 +14,8 @@ use log::{Level, LevelFilter, Log, Metadata, Record};
 const KEPT_RUNS: usize = 5;
 /// A run that logs more than this stops logging, so a loop can't fill the disk.
 const MAX_LOG_BYTES: u64 = 10 * 1024 * 1024;
+/// The app and the crates it's split into.
+const PRIME_CRATES: [&str; 6] = ["prime", "platform", "riot", "login", "accounts", "aim"];
 
 pub fn log_dir() -> PathBuf {
     std::env::var_os("LOCALAPPDATA")
@@ -74,7 +76,12 @@ fn rotate(dir: &Path) {
 /// Prime's own lines at info; other crates' only from warnings up, except the GPU adapter and
 /// backend iced and wgpu report at start, since a graphics driver is a likely cause of crashes.
 fn level_for(target: &str) -> Level {
-    if target.starts_with("prime") || target.starts_with("iced_wgpu") {
+    let ours = PRIME_CRATES.iter().any(|name| {
+        target
+            .strip_prefix(name)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
+    });
+    if ours || target.starts_with("iced_wgpu") {
         Level::Info
     } else {
         Level::Warn
@@ -162,5 +169,14 @@ mod tests {
         assert_eq!(level_for("iced_wgpu::window::compositor"), Level::Info);
         assert_eq!(level_for("reqwest::connect"), Level::Warn);
         assert_eq!(level_for("wgpu_hal::vulkan"), Level::Warn);
+    }
+
+    #[test]
+    fn every_prime_crate_logs_at_info() {
+        for name in ["prime", "platform", "riot", "login", "accounts", "aim"] {
+            assert_eq!(level_for(name), Level::Info);
+            assert_eq!(level_for(&format!("{name}::module")), Level::Info);
+        }
+        assert_eq!(level_for("riot_other::module"), Level::Warn);
     }
 }

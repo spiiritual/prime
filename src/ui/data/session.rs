@@ -245,7 +245,7 @@ pub(in crate::ui) async fn refreshed_api_session(
 /// before ranked lined up with Prime polling through a second session.
 async fn riot_client_session(account: &AccountProfile) -> Option<ApiSession> {
     // Tests never reach the Riot Client running on this PC.
-    if cfg!(test) {
+    if !crate::real_pc::allowed() {
         return None;
     }
     let puuid = account.puuid.as_deref().or_else(|| {

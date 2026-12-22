@@ -21,6 +21,8 @@ fn main() -> iced::Result {
         return Ok(());
     }
     prime::logging::init();
+    prime::real_pc::allow();
+    log::info!("Real PC access allowed: {}", prime::real_pc::allowed());
     let result = prime::ui::run();
     log::info!("Prime exited: {result:?}");
     // Windows may keep a cursor clip after exit, so every clean exit frees it.

@@ -178,7 +178,8 @@ Dependencies run one way: `src/riot` → `src/ui/data` → `src/ui/app.rs` → v
   `src/ui/components.rs` (shared widgets).
 - Outside the UI: `account.rs`, `storage.rs`, `launch.rs` (Riot Client processes), `account_transfer.rs`,
   `game_settings.rs`, `image_cache.rs`, `updater.rs`, `secret_clipboard.rs`, `aim_trainer.rs`,
-  `raw_mouse.rs`, `logging.rs` and `log_export.rs`.
+  `raw_mouse.rs`, `real_pc.rs` (the switch `main` turns on before anything may move the cursor or reach
+  the Riot Client), `logging.rs` and `log_export.rs`.
 
 Local data: `%APPDATA%\spiiritual\prime\config\` holds `accounts.json`, `launcher-backups\` and
 `settings-profiles\`. Downloaded images go in `%LOCALAPPDATA%\spiiritual\prime\cache\images\`.
