@@ -5,9 +5,8 @@ use platform::non_empty_string;
 use riot::client::{ApiCredentials, RiotApi};
 use riot::content::{
     AccessoryCatalog, ContractCatalog, CurrencyCatalog, ResolvedContract, ResolvedContractReward,
-    ResolvedCurrency, SkinCatalog, WeaponCatalog,
+    ResolvedCurrency, ResolvedSkin, ResolvedWeapon, SkinCatalog, WeaponCatalog,
 };
-use riot::content::{ResolvedSkin, ResolvedWeapon};
 use riot::models::{
     ContractsResponse, GameContentResponse, GameContentSeason, PlayerContract,
     PlayerLoadoutResponse,

@@ -226,7 +226,7 @@ Within a feature, views draw what `PrimeApp` holds and the data files load it, o
 - `settings/`: `pages.rs` the Settings pages and `view.rs` the controls on them.
 - `aim_trainer/`: `mod.rs` runs the Aim Trainer and `view.rs` draws it.
 - `shell/`: `mod.rs` the header, sidebar, status bar and dialogs; `tabs.rs` picks each tab's view and
-  holds what Shop and Loadout show when they can't load yet; `tray.rs` the tray icon.
+  holds what Shop, Loadout and Live Match show when they can't load yet; `tray.rs` the tray icon.
 - `widgets/`: `mod.rs` shared widgets, `theme.rs` colours, fonts and icons, and `image_assets.rs`
   content catalogs and cached art.
 

@@ -13,10 +13,10 @@ use iced::{
     alignment,
 };
 
-use super::{ImageViewerRequest, ImageViewerSource, Message, image_viewer_enabled};
 use crate::shop::data::{
     CurrencyBalanceDisplay, CurrencyDisplay, StoreSummary, format_whole_number,
 };
+use crate::{ImageViewerRequest, ImageViewerSource, Message, image_viewer_enabled};
 use theme::{button, text};
 
 const RADIANITE_COLOR: Color = iced::color!(0x54D1C2);
@@ -785,7 +785,6 @@ fn spoke_opacity(active: usize, index: usize, count: usize) -> f32 {
     }
 }
 
-
 pub(super) fn currency_balance_display(summary: &StoreSummary) -> Element<'_, Message> {
     if summary.currency_balances.is_empty() {
         balances_unavailable()
@@ -819,10 +818,7 @@ fn currency_balance_row<'a>(balances: &'a [CurrencyBalanceDisplay]) -> Element<'
         row = row.push(currency_balance_chip(balance));
     }
 
-    container(row)
-        .padding(4)
-        .style(|_| card_style(10.0))
-        .into()
+    container(row).padding(4).style(|_| card_style(10.0)).into()
 }
 
 /// A currency's short name and colour. The wallet already names its currencies VP, Radianite and

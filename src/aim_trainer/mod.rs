@@ -10,8 +10,7 @@ use aim::raw_mouse;
 use iced::futures::{SinkExt, Stream};
 use iced::{Point, Rectangle, Subscription, Task, window};
 
-use super::Status;
-use super::{Message, PrimeApp, Tab};
+use crate::{Message, PrimeApp, Status, Tab};
 
 #[derive(Clone, Debug)]
 pub(super) enum AimMessage {
@@ -472,12 +471,12 @@ fn leave_fullscreen(windowed_at: Option<Point>) -> Task<Message> {
         };
         let back = match windowed_at {
             Some(at) => window::toggle_decorations(id)
-                .chain(window::resize(id, super::WINDOW_SIZE))
+                .chain(window::resize(id, crate::WINDOW_SIZE))
                 .chain(window::move_to(id, at)),
             None => window::set_mode(id, window::Mode::Windowed),
         };
-        back.chain(window::set_min_size(id, Some(super::WINDOW_SIZE)))
-            .chain(window::set_max_size(id, Some(super::WINDOW_SIZE)))
+        back.chain(window::set_min_size(id, Some(crate::WINDOW_SIZE)))
+            .chain(window::set_max_size(id, Some(crate::WINDOW_SIZE)))
     })
 }
 

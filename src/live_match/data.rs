@@ -1,12 +1,12 @@
+use std::path::PathBuf;
+
 use ::accounts::profile::{AccountProfile, CompetitiveRank};
 use ::login::AccountId;
 use platform::image_cache::ImageCache;
-use riot::client::{ApiCredentials, RiotApi};
+use riot::client::{ApiCredentials, RiotApi, RiotApiError};
 use riot::region::ValorantRegion;
-use std::path::PathBuf;
 
 use iced::futures::stream::{self, StreamExt};
-use riot::client::RiotApiError;
 use riot::content::{MatchCatalog, WeaponContent};
 use riot::local_client::{MatchScore, ScoreUnavailable, match_score, player_account_names};
 use riot::models::{CoreGameMatchResponse, MatchLoadout, PregameMatchResponse};

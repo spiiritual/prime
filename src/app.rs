@@ -21,13 +21,6 @@ use ::login::requests::{RedirectTokens, parse_redirect_tokens};
 use ::login::switch::{PreviousAccountSync, launch_account};
 use ::login::{AccountId, AuthSession, LauncherSessionBackup};
 
-use super::{
-    AccountsTab, AppUpdateStatus, ImageViewerImage, ImageViewerSource, LoadoutTab, LoginCapture,
-    LoginCaptureTarget, MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange,
-    PendingSettingsCheck, PresetNamePrompt, PresetNameTarget, PrimeApp, QuitAction, SettingsChange,
-    SettingsPage, Status, StatusKind, Tab, TabScrollOffsets, ViewRequest,
-    background_refresh_active,
-};
 use crate::accounts::details::{
     AccountActivityCheck, AccountAvailability, AccountRankResult, ActivityDetail,
     RefreshedApiContext, check_settings_activity, fetch_account_availabilities,
@@ -44,6 +37,13 @@ use crate::presets::data::{
 use crate::shop::data::fetch_storefront;
 use crate::widgets::image_assets::{
     cache_player_card_art, cache_rank_icons, fetch_current_client_version,
+};
+use crate::{
+    AccountsTab, AppUpdateStatus, ImageViewerImage, ImageViewerSource, LoadoutTab, LoginCapture,
+    LoginCaptureTarget, MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange,
+    PendingSettingsCheck, PresetNamePrompt, PresetNameTarget, PrimeApp, QuitAction, SettingsChange,
+    SettingsPage, Status, StatusKind, Tab, TabScrollOffsets, ViewRequest,
+    background_refresh_active,
 };
 
 impl PrimeApp {
@@ -220,12 +220,12 @@ impl PrimeApp {
 
     fn dialog_open(&self) -> bool {
         self.open_dialog().is_some()
-            || (super::image_viewer_enabled() && self.image_viewer.is_some())
+            || (crate::image_viewer_enabled() && self.image_viewer.is_some())
     }
 
     /// The dialog the shell shows, when one is open. Only one shows at a time; earlier ones win.
-    pub(super) fn open_dialog(&self) -> Option<super::Dialog> {
-        use super::Dialog;
+    pub(super) fn open_dialog(&self) -> Option<crate::Dialog> {
+        use crate::Dialog;
         [
             (self.confirm_quit.is_some(), Dialog::Quit),
             (self.show_add_account_prompt, Dialog::AddAccount),
@@ -278,7 +278,7 @@ impl PrimeApp {
         if matches!(self.aim.phase, AimPhase::Playing(_)) {
             return Some(Message::Aim(AimMessage::Stop));
         }
-        let message = if super::image_viewer_enabled() && self.image_viewer.is_some() {
+        let message = if crate::image_viewer_enabled() && self.image_viewer.is_some() {
             Message::CloseImageViewer
         } else if self.confirm_quit.is_some() {
             Message::CancelQuit
@@ -322,7 +322,7 @@ impl PrimeApp {
             Message::DismissPopovers
         } else if self.settings_check.is_some() {
             Message::CancelSettingsChange
-        } else if self.status.kind == StatusKind::Error && super::status_bar_visible(self) {
+        } else if self.status.kind == StatusKind::Error && crate::status_bar_visible(self) {
             Message::DismissStatus
         } else if self.aim.phase.is_running() {
             // Paused: dialogs close first, then the next Esc ends the run.
@@ -353,7 +353,7 @@ impl PrimeApp {
             _ => log::info!("{:?}: {}", status.kind, status.text),
         }
         self.now = iced::time::Instant::now();
-        if !super::status_bar_visible(self) {
+        if !crate::status_bar_visible(self) {
             self.toast_appeared_at = self.now;
         }
         self.status = status;
@@ -531,7 +531,7 @@ impl PrimeApp {
                     "Capturing the Riot account currently signed in"
                 }));
                 self.launcher_capture_in_progress = true;
-                self.launcher_capture_kind = Some(super::LauncherCaptureKind::Current);
+                self.launcher_capture_kind = Some(crate::LauncherCaptureKind::Current);
 
                 Task::perform(
                     async move { start_current_account_capture(account_id, backup_root).await },
@@ -701,7 +701,7 @@ impl PrimeApp {
                     async move {
                         export_account(&account)
                             .map(|payload| {
-                                super::AccountExportOutput::new(account_id, display_name, payload)
+                                crate::AccountExportOutput::new(account_id, display_name, payload)
                             })
                             .map_err(|error| error.to_string())
                     },
@@ -969,7 +969,7 @@ impl PrimeApp {
                         self.set_background_status(status);
                         Task::perform(
                             async {
-                                tokio::time::sleep(super::CLIENT_VERSION_RETRY_INTERVAL).await
+                                tokio::time::sleep(crate::CLIENT_VERSION_RETRY_INTERVAL).await
                             },
                             |()| Message::RetryClientVersion,
                         )
@@ -1038,7 +1038,12 @@ impl PrimeApp {
                     return Task::none();
                 }
 
-                if !self.state.accounts.iter().any(|account| account.id == account_id) {
+                if !self
+                    .state
+                    .accounts
+                    .iter()
+                    .any(|account| account.id == account_id)
+                {
                     self.open_account_menu = None;
                     self.account_switcher_open = false;
                     self.set_status(Status::error("Account profile no longer exists"));
@@ -2076,7 +2081,7 @@ impl PrimeApp {
                 Task::none()
             }
             Message::LoadingTick => {
-                if super::loading_indicator_active(self) {
+                if crate::loading_indicator_active(self) {
                     self.loading_frame = self.loading_frame.wrapping_add(1);
                 }
 
@@ -2463,7 +2468,7 @@ impl PrimeApp {
                 }
 
                 if !warnings.is_empty() {
-                    self.unavailable_launch_warning = Some(super::UnavailableLaunchWarning {
+                    self.unavailable_launch_warning = Some(crate::UnavailableLaunchWarning {
                         account_id: account.id,
                         display_name: account.display_name,
                         reason: warnings.join(" "),
@@ -2558,7 +2563,7 @@ impl PrimeApp {
                         self.launch_progress_checking = false;
                         self.clear_progress_status();
                         self.close_popovers();
-                        self.status_launch_failure = Some(super::StatusLaunchFailure {
+                        self.status_launch_failure = Some(crate::StatusLaunchFailure {
                             account_id,
                             display_name: account.display_name,
                             status: self.state.presence_status,
@@ -2641,7 +2646,9 @@ impl PrimeApp {
                 self.riot_client_checking = false;
                 // Riot Client closed, so nothing will connect through this proxy again. During a
                 // launch it may not have started yet.
-                if !riot_client_running && self.launching_account.is_none() && self.chat_proxy.is_some()
+                if !riot_client_running
+                    && self.launching_account.is_none()
+                    && self.chat_proxy.is_some()
                 {
                     log::info!("Riot Client closed");
                     self.chat_proxy = None;
@@ -2883,8 +2890,8 @@ impl PrimeApp {
         }
     }
 
-    fn open_image_viewer(&mut self, image: super::ImageViewerRequest) -> Task<Message> {
-        if !super::image_viewer_enabled() {
+    fn open_image_viewer(&mut self, image: crate::ImageViewerRequest) -> Task<Message> {
+        if !crate::image_viewer_enabled() {
             self.image_viewer = None;
             return Task::none();
         }
@@ -2908,7 +2915,7 @@ impl PrimeApp {
         source: ImageViewerSource,
         result: Result<std::path::PathBuf, String>,
     ) -> Task<Message> {
-        if !super::image_viewer_enabled() {
+        if !crate::image_viewer_enabled() {
             return Task::none();
         }
 
@@ -3001,7 +3008,9 @@ impl PrimeApp {
             platform::updater::CURRENT_VERSION,
             self.update_channel
                 .as_deref()
-                .map_or("not installed".to_string(), |channel| format!("{channel} channel")),
+                .map_or("not installed".to_string(), |channel| format!(
+                    "{channel} channel"
+                )),
             if experiments.is_empty() {
                 "none".to_string()
             } else {
@@ -3206,7 +3215,7 @@ impl PrimeApp {
                 let now = iced::time::Instant::now();
                 let fresh = |loaded_at: Option<iced::time::Instant>| {
                     loaded_at.is_some_and(|loaded_at| {
-                        now.saturating_duration_since(loaded_at) < super::ACCOUNTS_TAB_RELOAD_AFTER
+                        now.saturating_duration_since(loaded_at) < crate::ACCOUNTS_TAB_RELOAD_AFTER
                     })
                 };
                 let reload_details =
@@ -3473,7 +3482,7 @@ impl PrimeApp {
     fn handle_live_match_loaded(
         &mut self,
         request_id: u64,
-        result: Result<super::LiveMatchResult, LiveMatchError>,
+        result: Result<crate::LiveMatchResult, LiveMatchError>,
     ) -> Task<Message> {
         let is_current_request = self
             .live_match_request
@@ -3684,7 +3693,7 @@ impl PrimeApp {
             self.chat_proxy = None;
             let launch = self.run_account_launch(account, None);
             if !self.state.presence_status.is_online() {
-                self.set_status(Status::warning(if super::CHAT_PROXY_PAUSED {
+                self.set_status(Status::warning(if crate::CHAT_PROXY_PAUSED {
                     "Friends see you online: the invisible status is paused in this version"
                 } else {
                     "Friends see you online: routing chat through Prime is off in Settings, so \
@@ -3996,7 +4005,7 @@ impl PrimeApp {
 
     /// Whether the next launch goes through the chat proxy.
     pub(super) fn routes_chat(&self) -> bool {
-        !super::CHAT_PROXY_PAUSED && self.state.chat_proxy
+        !crate::CHAT_PROXY_PAUSED && self.state.chat_proxy
     }
 
     /// Launch and login capture progress stays in the status bar while it runs, so background
@@ -4351,7 +4360,7 @@ pub(super) fn launch_preflight_decision(
 }
 
 pub(super) fn cancel_unavailable_launch_state(
-    unavailable_launch_warning: &mut Option<super::UnavailableLaunchWarning>,
+    unavailable_launch_warning: &mut Option<crate::UnavailableLaunchWarning>,
     launch_preflight_account: &mut Option<AccountId>,
     launching_account: &mut Option<AccountId>,
     launch_progress_checking: &mut bool,

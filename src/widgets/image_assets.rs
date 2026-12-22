@@ -1,16 +1,15 @@
-use platform::image_cache::ImageCache;
-use riot::content::{
-    AccessoryCatalog, BundleCatalog, ContractCatalog, CurrencyCatalog, ValorantContentApi,
-};
-use std::path::PathBuf;
-
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use iced::futures::future::{join4, try_join4};
 use iced::futures::stream::{self, StreamExt};
-use riot::content::{ContentError, MatchCatalog, ResolvedMap, WeaponContent};
+use platform::image_cache::ImageCache;
+use riot::content::{
+    AccessoryCatalog, BundleCatalog, ContentError, ContractCatalog, CurrencyCatalog, MatchCatalog,
+    ResolvedMap, ValorantContentApi, WeaponContent,
+};
 
 use crate::loadout::data::{BattlePassRewardDisplay, LoadoutSummary, SkinDisplay};
 use crate::shop::data::{

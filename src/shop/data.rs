@@ -5,10 +5,14 @@ use ::login::session::{ApiIdentity, resolve_credentials};
 use ::login::{AccountId, AuthSession, LauncherSessionBackup};
 use platform::image_cache::ImageCache;
 use riot::client::RiotApi;
-use riot::content::{AccessoryCatalog, BundleCatalog, CurrencyCatalog, SkinCatalog};
-use riot::content::{ResolvedAccessory, ResolvedBundle, ResolvedCurrency};
-use riot::models::StorefrontResponse;
-use riot::models::{AccessoryStoreOffer, BonusStoreOffer, StoreBundle, StoreOffer, WalletResponse};
+use riot::content::{
+    AccessoryCatalog, BundleCatalog, CurrencyCatalog, ResolvedAccessory, ResolvedBundle,
+    ResolvedCurrency, SkinCatalog,
+};
+use riot::models::{
+    AccessoryStoreOffer, BonusStoreOffer, StoreBundle, StoreOffer, StorefrontResponse,
+    WalletResponse,
+};
 use std::path::PathBuf;
 
 #[derive(Clone, Debug, Eq, PartialEq)]

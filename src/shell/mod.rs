@@ -13,13 +13,6 @@ use std::path::PathBuf;
 use ::accounts::presets::{GameSettingsProfileMetadata, GameSettingsProfilePurpose};
 use ::accounts::profile::AccountProfile;
 
-use super::{
-    AccountExportOutput, CapturedAccountDraft, ImageViewerImage, LoadoutTab, LoginCapture,
-    LoginCaptureTarget, MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange, PresetNamePrompt,
-    PresetNameTarget, PrimeApp, QuitAction, SettingsChange, StatusLaunchFailure, Tab,
-    UnavailableLaunchWarning,
-};
-use super::{Dialog, StatusKind, appear_progress, status_bar_visible, status_spinner_active};
 use crate::accounts::details::{AccountAvailability, Busy};
 use crate::live_match::data::{MatchPhase, indicator_detail};
 use crate::widgets::theme::{self, button, text};
@@ -27,6 +20,13 @@ use crate::widgets::{
     account_avatar, anchored_popover, anchored_popover_above, balances_unavailable,
     currency_balance_display, spinner, wallet_skeleton,
 };
+use crate::{
+    AccountExportOutput, CapturedAccountDraft, ImageViewerImage, LoadoutTab, LoginCapture,
+    LoginCaptureTarget, MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange, PresetNamePrompt,
+    PresetNameTarget, PrimeApp, QuitAction, SettingsChange, StatusLaunchFailure, Tab,
+    UnavailableLaunchWarning,
+};
+use crate::{Dialog, StatusKind, appear_progress, status_bar_visible, status_spinner_active};
 
 /// Without its one-pixel border line.
 const SIDEBAR_WIDTH: f32 = 231.0;
@@ -140,10 +140,12 @@ impl PrimeApp {
             let progress = self
                 .dialog_opened
                 .map_or(1.0, |(_, since)| appear_progress(since, self.now));
-            layers = layers
-                .push(backdrop(progress, backdrop_press))
-                .push(appear(overlay, progress, DIALOG_RISE));
-        } else if let Some(strength) = super::closing_scrim(self) {
+            layers = layers.push(backdrop(progress, backdrop_press)).push(appear(
+                overlay,
+                progress,
+                DIALOG_RISE,
+            ));
+        } else if let Some(strength) = crate::closing_scrim(self) {
             // A closed dialog's backdrop fades out; it no longer holds back clicks.
             layers = layers.push(Element::from(scrim(strength)));
         }
@@ -154,7 +156,7 @@ impl PrimeApp {
                 // Bottom right, lined up with the right edge of the page content.
                 container(appear(
                     self.status_toast(),
-                    super::toast_progress(self),
+                    crate::toast_progress(self),
                     TOAST_RISE,
                 ))
                 .padding(Padding {
@@ -169,7 +171,7 @@ impl PrimeApp {
             );
         }
 
-        if super::image_viewer_enabled()
+        if crate::image_viewer_enabled()
             && let Some(image) = &self.image_viewer
         {
             layers = layers.push(image_viewer_overlay(image, self.loading_frame));
@@ -668,13 +670,13 @@ impl PrimeApp {
                 .align_y(alignment::Vertical::Center),
         );
         // A toast that closes by itself shows how long it has left.
-        let content: Element<'_, Message> = match super::status_sink_starts_at(self) {
+        let content: Element<'_, Message> = match crate::status_sink_starts_at(self) {
             Some(sink_at) => stack![
                 content.padding(Padding::new(10.0).horizontal(14.0).bottom(13.0)),
                 container(toast_timer_bar(
                     self.status_changed_at,
                     sink_at,
-                    super::status_sinking(self),
+                    crate::status_sinking(self),
                     kind,
                 ))
                 .padding(Padding::ZERO.horizontal(12.0).bottom(5.0))
@@ -960,7 +962,7 @@ impl iced::advanced::Widget<Message, Theme, iced::Renderer> for ToastTimerBar {
 
         let bounds = layout.bounds();
         let elapsed = iced::time::Instant::now().saturating_duration_since(self.started);
-        let left = (1.0 - elapsed.as_secs_f32() / super::STATUS_FLASH_DURATION.as_secs_f32())
+        let left = (1.0 - elapsed.as_secs_f32() / crate::STATUS_FLASH_DURATION.as_secs_f32())
             .clamp(0.0, 1.0);
         renderer.fill_quad(
             iced::advanced::renderer::Quad {
@@ -1429,30 +1431,30 @@ fn account_identity_card(account: &AccountProfile) -> Element<'_, Message> {
 fn add_account_prompt_overlay(valorant_running: bool) -> Element<'static, Message> {
     // The step people miss, so the box's name stands out.
     let tick_step: Element<'static, Message> = row![
-            container(theme::icon(
-                theme::Icon::MousePointerClick,
-                14.0,
-                theme::GOLD
-            ))
-            .center(28)
-            .style(|_| filled(Color {
-                a: 0.15,
-                ..theme::GOLD
-            })
-            .border(iced::border::rounded(8))),
-            rich_text![
-                span::<(), _>("Tick "),
-                span("\u{201c}Stay signed in\u{201d}")
-                    .font(theme::BOLD_FONT)
-                    .color(theme::GOLD),
-                span(" on the sign-in screen, before you sign in"),
-            ]
-            .size(13)
-            .width(Length::Fill),
+        container(theme::icon(
+            theme::Icon::MousePointerClick,
+            14.0,
+            theme::GOLD
+        ))
+        .center(28)
+        .style(|_| filled(Color {
+            a: 0.15,
+            ..theme::GOLD
+        })
+        .border(iced::border::rounded(8))),
+        rich_text![
+            span::<(), _>("Tick "),
+            span("\u{201c}Stay signed in\u{201d}")
+                .font(theme::BOLD_FONT)
+                .color(theme::GOLD),
+            span(" on the sign-in screen, before you sign in"),
         ]
-        .spacing(10)
-        .align_y(alignment::Vertical::Center)
-        .into();
+        .size(13)
+        .width(Length::Fill),
+    ]
+    .spacing(10)
+    .align_y(alignment::Vertical::Center)
+    .into();
     let mut body = column![
         dialog_point(
             theme::Icon::Power,
@@ -1693,19 +1695,16 @@ fn capture_step<'a>(
                 .border(iced::border::rounded(12))
             })
             .into(),
-        CaptureStep::Active => container(spinner(app.loading_frame,
-            13.0,
-            theme::ACCENT,
-        ))
-        .center(24)
-        .style(|_| {
-            filled(theme::ACCENT_SOFT).border(iced::Border {
-                color: theme::ACCENT,
-                width: 1.0,
-                radius: 12.0.into(),
+        CaptureStep::Active => container(spinner(app.loading_frame, 13.0, theme::ACCENT))
+            .center(24)
+            .style(|_| {
+                filled(theme::ACCENT_SOFT).border(iced::Border {
+                    color: theme::ACCENT,
+                    width: 1.0,
+                    radius: 12.0.into(),
+                })
             })
-        })
-        .into(),
+            .into(),
         CaptureStep::Pending(number) => container(
             text(number.to_string())
                 .size(11)
