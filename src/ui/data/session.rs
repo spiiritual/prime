@@ -520,8 +520,9 @@ pub(in crate::ui) mod tests {
 
     #[test]
     fn a_stored_token_for_another_riot_account_is_not_used() {
-        let tokens = crate::riot::auth::parse_redirect_tokens(&redirect_url_for_subject("puuid-b"))
-            .expect("tokens");
+        let tokens =
+            crate::login::requests::parse_redirect_tokens(&redirect_url_for_subject("puuid-b"))
+                .expect("tokens");
         let account = LoginInput {
             puuid: Some("puuid-a".to_string()),
             session: Some(tokens.into_session()),

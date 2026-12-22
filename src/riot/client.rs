@@ -12,7 +12,6 @@ const RIOT_TOKEN_URL: &str = "https://auth.riotgames.com/token";
 const RIOT_CLIENT_USER_AGENT: &str =
     "RiotClient/139.0.8.4969 rso-auth (Windows;10;;Professional, x64)";
 
-use super::auth::RedirectTokens;
 use super::endpoints::{
     CLIENT_PLATFORM, ENTITLEMENTS_URL, HEADER_CLIENT_PLATFORM, HEADER_CLIENT_VERSION,
     HEADER_ENTITLEMENTS, PLAYER_INFO_URL, RIOT_GEO_URL, account_xp_url, content_url, contracts_url,
@@ -28,6 +27,7 @@ use super::models::{
     PregameLoadoutsResponse, PregameMatchResponse, RiotGeoResponse, StorefrontResponse,
     WalletResponse,
 };
+use crate::login::requests::RedirectTokens;
 
 #[derive(Clone, Eq, PartialEq)]
 pub struct ApiCredentials {

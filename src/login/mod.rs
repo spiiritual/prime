@@ -2,6 +2,7 @@
 
 pub mod files;
 pub mod input;
+pub mod requests;
 
 use std::fmt;
 use std::path::PathBuf;
