@@ -22,7 +22,6 @@ use iced::widget::operation::AbsoluteOffset;
 use iced::{Size, Subscription, Theme, window};
 use platform::image_cache::{CacheUsage, ImageCache};
 use platform::updater::{AvailableUpdate, UpdateCheckOutcome};
-use riot::chat_proxy::{ChatProxy, PresenceStatus};
 
 use ::accounts::storage::{AccountRepository, StoredState};
 use ::login::AccountId;
@@ -31,12 +30,11 @@ use widgets::theme;
 
 use ::accounts::loading::LoadedAccounts;
 use ::accounts::presets::GameSettingsProfileMetadata;
-use ::login::switch::LaunchAccountResult;
 use accounts::details::{
     AccountActivityCheck, AccountAvailability, AccountAvailabilityRefresh, AccountRanksResult,
     RefreshedApiContext, RefreshedProfileIdentity,
 };
-use launch::LaunchUi;
+use launch::{LaunchMessage, LaunchUi};
 use live_match::data::{LiveMatch, LiveMatchError, LiveMatchResult};
 use loadout::data::{LoadoutResult, LoadoutSummary};
 use login::{LoginMessage, LoginUi};
@@ -155,7 +153,8 @@ fn app_subscription(app: &PrimeApp) -> Subscription<Message> {
     // Once Riot Client shows, the button stops waiting for it.
     if app.launch.launching_account.is_some() && !app.launch.launch_client_open {
         subscriptions.push(
-            iced::time::every(LAUNCH_PROGRESS_CHECK_INTERVAL).map(|_| Message::LaunchProgressTick),
+            iced::time::every(LAUNCH_PROGRESS_CHECK_INTERVAL)
+                .map(|_| Message::Launch(LaunchMessage::LaunchProgressTick)),
         );
     }
 
@@ -179,8 +178,10 @@ fn app_subscription(app: &PrimeApp) -> Subscription<Message> {
 
     // A running proxy is dropped once Riot Client closes. While minimized that can wait.
     if app.launch.chat_proxy.is_some() && !app.window_minimized {
-        subscriptions
-            .push(iced::time::every(RIOT_CLIENT_CHECK_INTERVAL).map(|_| Message::RiotClientTick));
+        subscriptions.push(
+            iced::time::every(RIOT_CLIENT_CHECK_INTERVAL)
+                .map(|_| Message::Launch(LaunchMessage::RiotClientTick)),
+        );
     }
 
     if app
@@ -557,22 +558,6 @@ struct ViewRequest {
     account_id: AccountId,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct UnavailableLaunchWarning {
-    account_id: AccountId,
-    display_name: String,
-    reason: String,
-}
-
-/// A launch stopped because the chat proxy couldn't start while the saved status isn't Online.
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct StatusLaunchFailure {
-    account_id: AccountId,
-    display_name: String,
-    status: PresenceStatus,
-    error: String,
-}
-
 /// How Prime is about to quit: closing, or restarting to install an update.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum QuitAction {
@@ -920,6 +905,7 @@ enum Message {
     SelectAccount(AccountId),
     /// Adding, re-capturing, importing and exporting accounts.
     Login(LoginMessage),
+    Launch(LaunchMessage),
     ToggleAccountMenu(AccountId),
     RequestDeleteAccount(AccountId),
     CancelDeleteAccount,
@@ -1039,26 +1025,9 @@ enum Message {
     ImageCacheCleared(Result<(), String>),
     ExportLogs,
     LogsExported(Result<PathBuf, String>),
-    LaunchAccount(AccountId),
-    /// Preflight result for a launch, and whether VALORANT was already running.
-    LaunchPreflightChecked(AccountActivityCheck, bool),
-    CancelUnavailableLaunch,
-    LaunchAnyway(AccountId),
-    LaunchProgressTick,
-    LaunchProgressChecked(Result<bool, String>),
-    LaunchFinished(Result<LaunchAccountResult, String>),
-    /// The chat proxy for a launch of this account started, or why it couldn't.
-    ChatProxyStarted(AccountId, Result<ChatProxy, String>),
-    /// Launches without the chat proxy, from the "Can't go invisible" dialog.
-    LaunchOnline(AccountId),
-    CancelStatusLaunch,
     /// Quits anyway, from the dialog that warns it drops Riot Client's chat.
     ConfirmQuit,
     CancelQuit,
-    RiotClientTick,
-    RiotClientChecked(bool),
-    ToggleStatusMenu,
-    PresenceStatusPicked(riot::chat_proxy::PresenceStatus),
     CheckForAppUpdate,
     /// Checks another update channel, so its latest release can be installed.
     SwitchUpdateChannel(&'static str),

@@ -183,13 +183,13 @@ fn launching_the_selected_account_keeps_its_shop() {
     app.store_summary = Some(empty_store_summary());
     app.launch.launch_preflight_account = Some(account.id);
 
-    let _ = app.update(Message::LaunchPreflightChecked(
+    let _ = app.update(Message::Launch(LaunchMessage::LaunchPreflightChecked(
         crate::accounts::details::AccountActivityCheck {
             account_id: account.id,
             availability: AccountAvailability::Available,
         },
         false,
-    ));
+    )));
 
     assert_eq!(app.launch.launching_account, Some(account.id));
     assert!(app.store_summary.is_some());
@@ -210,13 +210,13 @@ fn launching_another_account_reloads_the_open_tab_for_it() {
     app.store_summary = Some(empty_store_summary());
     app.launch.launch_preflight_account = Some(alt.id);
 
-    let _ = app.update(Message::LaunchPreflightChecked(
+    let _ = app.update(Message::Launch(LaunchMessage::LaunchPreflightChecked(
         crate::accounts::details::AccountActivityCheck {
             account_id: alt.id,
             availability: AccountAvailability::Available,
         },
         false,
-    ));
+    )));
 
     assert_eq!(app.state.selected_account, Some(alt.id));
     assert!(

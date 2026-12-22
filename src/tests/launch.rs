@@ -200,7 +200,7 @@ fn launch_is_refused_while_a_login_capture_runs() {
     app.state.push_account(account.clone());
     app.login.launcher_capture_in_progress = true;
 
-    let _ = app.update(Message::LaunchAccount(account.id));
+    let _ = app.update(Message::Launch(LaunchMessage::LaunchAccount(account.id)));
 
     assert_eq!(app.launch.launching_account, None);
     assert_eq!(app.launch.launch_preflight_account, None);
@@ -223,7 +223,7 @@ fn launch_without_a_captured_login_is_refused_before_switching() {
     app.state.select_account(selected.id);
     app.store_summary = Some(empty_store_summary());
 
-    let task = app.update(Message::LaunchAccount(uncaptured.id));
+    let task = app.update(Message::Launch(LaunchMessage::LaunchAccount(uncaptured.id)));
 
     assert_eq!(task.units(), 0);
     assert_eq!(app.launch.launch_preflight_account, None);
@@ -242,12 +242,12 @@ fn launch_without_a_captured_login_is_refused_before_switching() {
 }
 
 fn finished_launch(previous_account_backup: Option<(AccountId, LauncherSessionBackup)>) -> Message {
-    Message::LaunchFinished(Ok(LaunchAccountResult {
+    Message::Launch(LaunchMessage::LaunchFinished(Ok(LaunchAccountResult {
         previous_account_backup,
         previous_account_sync_warning: None,
         synced_backup: None,
         sync_warning: None,
-    }))
+    })))
 }
 
 #[test]
@@ -303,13 +303,13 @@ fn a_finished_launch_check_leaves_a_dialog_opened_meanwhile() {
         "export".to_string(),
     )));
 
-    let _ = app.update(Message::LaunchPreflightChecked(
+    let _ = app.update(Message::Launch(LaunchMessage::LaunchPreflightChecked(
         crate::accounts::details::AccountActivityCheck {
             account_id: account.id,
             availability: AccountAvailability::Available,
         },
         false,
-    ));
+    )));
 
     assert_eq!(app.launch.launching_account, Some(account.id));
     assert!(app.login.show_import_account_prompt);
@@ -342,13 +342,13 @@ fn launch_warns_before_closing_a_running_game() {
     app.state.push_account(account.clone());
     app.launch.launch_preflight_account = Some(account.id);
 
-    let _ = app.update(Message::LaunchPreflightChecked(
+    let _ = app.update(Message::Launch(LaunchMessage::LaunchPreflightChecked(
         crate::accounts::details::AccountActivityCheck {
             account_id: account.id,
             availability: AccountAvailability::Available,
         },
         true,
-    ));
+    )));
 
     let warning = app
         .launch
@@ -373,13 +373,13 @@ fn a_dialog_opening_closes_the_popovers() {
     app.account_switcher_open = true;
     app.open_account_menu = Some(account.id);
 
-    let _ = app.update(Message::LaunchPreflightChecked(
+    let _ = app.update(Message::Launch(LaunchMessage::LaunchPreflightChecked(
         crate::accounts::details::AccountActivityCheck {
             account_id: account.id,
             availability: AccountAvailability::Available,
         },
         true,
-    ));
+    )));
 
     assert!(app.launch.unavailable_launch_warning.is_some());
     assert!(!app.account_switcher_open);
@@ -417,13 +417,13 @@ fn launch_starts_when_no_game_is_running() {
     app.state.push_account(account.clone());
     app.launch.launch_preflight_account = Some(account.id);
 
-    let _ = app.update(Message::LaunchPreflightChecked(
+    let _ = app.update(Message::Launch(LaunchMessage::LaunchPreflightChecked(
         crate::accounts::details::AccountActivityCheck {
             account_id: account.id,
             availability: AccountAvailability::Available,
         },
         false,
-    ));
+    )));
 
     assert!(app.launch.unavailable_launch_warning.is_none());
     assert_eq!(app.launch.launching_account, Some(account.id));
@@ -580,12 +580,14 @@ fn a_launch_that_could_not_save_the_previous_login_stays_on_screen() {
     let dir = tempdir().expect("temp dir");
     let mut app = test_app(dir.path());
 
-    let _ = app.update(Message::LaunchFinished(Ok(LaunchAccountResult {
-        previous_account_backup: None,
-        previous_account_sync_warning: Some("file locked".to_string()),
-        synced_backup: None,
-        sync_warning: None,
-    })));
+    let _ = app.update(Message::Launch(LaunchMessage::LaunchFinished(Ok(
+        LaunchAccountResult {
+            previous_account_backup: None,
+            previous_account_sync_warning: Some("file locked".to_string()),
+            synced_backup: None,
+            sync_warning: None,
+        },
+    ))));
 
     assert!(
         app.status.text.contains("could not be saved"),

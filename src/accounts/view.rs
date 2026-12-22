@@ -11,6 +11,7 @@ use ::accounts::profile::{AccountProfile, CompetitiveRank};
 use ::login::AccountId;
 
 use crate::accounts::details::AccountAvailability;
+use crate::launch::LaunchMessage;
 use crate::login::LoginMessage;
 use crate::login::capture::LauncherCaptureKind;
 use crate::shell::popover_style;
@@ -422,7 +423,7 @@ fn launch_button<'a>(app: &'a PrimeApp, account: &'a AccountProfile) -> Element<
     )
     .padding([16, 26])
     .style(move |_, status| cta_style(theme::ACCENT, theme::BG, status, busy))
-    .on_press_maybe((!blocked).then_some(Message::LaunchAccount(account.id)))
+    .on_press_maybe((!blocked).then_some(Message::Launch(LaunchMessage::LaunchAccount(account.id))))
     .into()
 }
 

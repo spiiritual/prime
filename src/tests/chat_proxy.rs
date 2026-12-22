@@ -7,10 +7,10 @@ fn launchable_account(app: &PrimeApp, name: &str) -> AccountProfile {
 }
 
 fn proxy_failure_for(account: &AccountProfile) -> Message {
-    Message::ChatProxyStarted(
+    Message::Launch(LaunchMessage::ChatProxyStarted(
         account.id,
         Err("Couldn't get the chat certificate: offline".to_string()),
-    )
+    ))
 }
 
 #[test]
@@ -77,7 +77,7 @@ fn cancelling_after_an_invisible_failure_keeps_the_running_proxy() {
     app.launch.chat_proxy = Some(ChatProxy::detached(PresenceStatus::Online, true));
 
     let _ = app.update(proxy_failure_for(&account));
-    let _ = app.update(Message::CancelStatusLaunch);
+    let _ = app.update(Message::Launch(LaunchMessage::CancelStatusLaunch));
 
     assert!(
         app.launch.chat_proxy.is_some(),
@@ -95,10 +95,10 @@ fn a_started_chat_proxy_is_kept() {
     // The old Riot Client window, seen while the proxy started.
     app.launch.launch_client_open = true;
 
-    let task = app.update(Message::ChatProxyStarted(
+    let task = app.update(Message::Launch(LaunchMessage::ChatProxyStarted(
         account.id,
         Ok(ChatProxy::detached(PresenceStatus::Online, false)),
-    ));
+    )));
 
     assert!(task.units() > 0, "launches through the proxy");
     assert!(!app.launch.launch_client_open);
@@ -112,10 +112,10 @@ fn a_chat_proxy_for_a_cancelled_launch_is_dropped() {
     let account = launchable_account(&app, "Main");
     app.state.push_account(account.clone());
 
-    let task = app.update(Message::ChatProxyStarted(
+    let task = app.update(Message::Launch(LaunchMessage::ChatProxyStarted(
         account.id,
         Ok(ChatProxy::detached(PresenceStatus::Online, false)),
-    ));
+    )));
 
     assert_eq!(task.units(), 0);
     assert!(app.launch.chat_proxy.is_none());
@@ -141,7 +141,7 @@ fn with_the_chat_proxy_off_a_launch_skips_it_and_drops_the_last_one() {
         display_name: account.display_name.clone(),
         reason: "In a match.".to_string(),
     });
-    let task = app.update(Message::LaunchAnyway(account.id));
+    let task = app.update(Message::Launch(LaunchMessage::LaunchAnyway(account.id)));
 
     assert!(task.units() > 0, "launches");
     assert_eq!(app.launch.launching_account, Some(account.id));
@@ -167,7 +167,7 @@ fn with_the_chat_proxy_off_a_saved_invisible_status_warns_it_does_not_apply() {
         reason: "In a match.".to_string(),
     });
 
-    let task = app.update(Message::LaunchAnyway(account.id));
+    let task = app.update(Message::Launch(LaunchMessage::LaunchAnyway(account.id)));
 
     assert!(task.units() > 0, "launches anyway");
     assert_eq!(app.status.kind, StatusKind::Warning);
@@ -187,7 +187,7 @@ fn launch_online_launches_the_account_whose_proxy_failed() {
         error: "offline".to_string(),
     });
 
-    let task = app.update(Message::LaunchOnline(account.id));
+    let task = app.update(Message::Launch(LaunchMessage::LaunchOnline(account.id)));
 
     assert!(task.units() > 0);
     assert_eq!(app.launch.launching_account, Some(account.id));
@@ -222,7 +222,9 @@ fn a_failed_launch_stops_its_chat_proxy() {
     app.launch.launching_account = Some(account.id);
     app.launch.chat_proxy = Some(ChatProxy::detached(PresenceStatus::Online, false));
 
-    let _ = app.update(Message::LaunchFinished(Err("boom".to_string())));
+    let _ = app.update(Message::Launch(LaunchMessage::LaunchFinished(Err(
+        "boom".to_string()
+    ))));
 
     assert!(app.launch.chat_proxy.is_none());
 }
@@ -245,12 +247,16 @@ fn the_status_control_shows_before_a_launch_while_chat_goes_through_prime() {
         !app.status_control_visible(),
         "hidden until accounts.json loads"
     );
-    let _ = app.update(Message::PresenceStatusPicked(PresenceStatus::Invisible));
+    let _ = app.update(Message::Launch(LaunchMessage::PresenceStatusPicked(
+        PresenceStatus::Invisible,
+    )));
     assert_eq!(app.state.presence_status, PresenceStatus::Online);
 
     app.accounts_loaded = true;
     assert!(app.status_control_visible());
-    let task = app.update(Message::PresenceStatusPicked(PresenceStatus::Invisible));
+    let task = app.update(Message::Launch(LaunchMessage::PresenceStatusPicked(
+        PresenceStatus::Invisible,
+    )));
     assert_eq!(app.state.presence_status, PresenceStatus::Invisible);
     assert_eq!(task.units(), 1, "the pick is saved for the next launch");
 
@@ -273,16 +279,25 @@ fn the_game_is_only_checked_while_a_proxy_runs() {
     let dir = tempdir().expect("temp dir");
     let (mut app, _) = app_with_proxy(dir.path());
 
-    assert_eq!(app.update(Message::RiotClientTick).units(), 1);
     assert_eq!(
-        app.update(Message::RiotClientTick).units(),
+        app.update(Message::Launch(LaunchMessage::RiotClientTick))
+            .units(),
+        1
+    );
+    assert_eq!(
+        app.update(Message::Launch(LaunchMessage::RiotClientTick))
+            .units(),
         0,
         "one check at a time"
     );
 
     app.launch.riot_client_checking = false;
     app.launch.chat_proxy = None;
-    assert_eq!(app.update(Message::RiotClientTick).units(), 0);
+    assert_eq!(
+        app.update(Message::Launch(LaunchMessage::RiotClientTick))
+            .units(),
+        0
+    );
 }
 
 #[test]
@@ -291,7 +306,7 @@ fn closing_riot_client_stops_the_chat_proxy() {
     let (mut app, _) = app_with_proxy(dir.path());
     app.launch.riot_client_checking = true;
 
-    let _ = app.update(Message::RiotClientChecked(false));
+    let _ = app.update(Message::Launch(LaunchMessage::RiotClientChecked(false)));
 
     assert!(app.launch.chat_proxy.is_none());
     assert!(!app.launch.riot_client_checking);
@@ -303,7 +318,7 @@ fn riot_client_starting_during_a_launch_keeps_the_proxy() {
     let (mut app, account) = app_with_proxy(dir.path());
     app.launch.launching_account = Some(account.id);
 
-    let _ = app.update(Message::RiotClientChecked(false));
+    let _ = app.update(Message::Launch(LaunchMessage::RiotClientChecked(false)));
 
     assert!(app.launch.chat_proxy.is_some());
 }
@@ -313,14 +328,14 @@ fn the_status_menu_opens_only_with_the_control() {
     let dir = tempdir().expect("temp dir");
     let (mut app, _) = app_with_proxy(dir.path());
 
-    let _ = app.update(Message::ToggleStatusMenu);
+    let _ = app.update(Message::Launch(LaunchMessage::ToggleStatusMenu));
     assert!(app.launch.status_menu_open);
-    let _ = app.update(Message::ToggleStatusMenu);
+    let _ = app.update(Message::Launch(LaunchMessage::ToggleStatusMenu));
     assert!(!app.launch.status_menu_open);
 
     app.launch.chat_proxy = None;
     app.state.chat_proxy = false;
-    let _ = app.update(Message::ToggleStatusMenu);
+    let _ = app.update(Message::Launch(LaunchMessage::ToggleStatusMenu));
     assert!(!app.launch.status_menu_open);
 }
 
@@ -330,7 +345,9 @@ fn picking_a_status_saves_it_and_applies_it_now() {
     let (mut app, _) = app_with_proxy(dir.path());
     app.launch.status_menu_open = true;
 
-    let task = app.update(Message::PresenceStatusPicked(PresenceStatus::Invisible));
+    let task = app.update(Message::Launch(LaunchMessage::PresenceStatusPicked(
+        PresenceStatus::Invisible,
+    )));
 
     assert!(task.units() > 0, "saves accounts.json");
     assert_eq!(app.state.presence_status, PresenceStatus::Invisible);
@@ -346,7 +363,9 @@ fn picking_the_current_status_saves_nothing() {
     let dir = tempdir().expect("temp dir");
     let (mut app, _) = app_with_proxy(dir.path());
 
-    let task = app.update(Message::PresenceStatusPicked(PresenceStatus::Online));
+    let task = app.update(Message::Launch(LaunchMessage::PresenceStatusPicked(
+        PresenceStatus::Online,
+    )));
 
     assert_eq!(task.units(), 0);
 }
@@ -373,7 +392,7 @@ fn the_status_menu_closes_when_the_control_hides() {
     app.launch.status_menu_open = true;
 
     // Riot Client closed, so the proxy goes, and with routing off the control goes with it.
-    let _ = app.update(Message::RiotClientChecked(false));
+    let _ = app.update(Message::Launch(LaunchMessage::RiotClientChecked(false)));
 
     assert!(!app.launch.status_menu_open);
 }

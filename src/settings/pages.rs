@@ -11,6 +11,7 @@ use super::view::{
     export_logs_button, hovered, live_match_weapon_controls, short_path, update_controls,
 };
 use crate::app_data::{format_bytes, typed_riot_client_path};
+use crate::launch::LaunchMessage;
 use crate::login::LoginMessage;
 use crate::shell::{presence_label, presence_mark};
 use crate::widgets::card_style;
@@ -295,7 +296,9 @@ fn status_choices(app: &PrimeApp) -> Element<'_, Message> {
                     border: iced::border::rounded(6),
                     ..Default::default()
                 })
-                .on_press_maybe(enabled.then_some(Message::PresenceStatusPicked(status))),
+                .on_press_maybe(
+                    enabled.then_some(Message::Launch(LaunchMessage::PresenceStatusPicked(status))),
+                ),
             )
         });
 

@@ -671,13 +671,13 @@ fn a_launch_check_result_makes_it_fresh() {
     app.launch.launch_preflight_account = Some(account_id);
     let in_lobby = AccountAvailability::Unavailable(Busy::InLobby);
 
-    let _ = app.update(Message::LaunchPreflightChecked(
+    let _ = app.update(Message::Launch(LaunchMessage::LaunchPreflightChecked(
         crate::accounts::details::AccountActivityCheck {
             account_id,
             availability: in_lobby.clone(),
         },
         false,
-    ));
+    )));
 
     assert_eq!(app.fresh_availability(account_id), Some(&in_lobby));
 }

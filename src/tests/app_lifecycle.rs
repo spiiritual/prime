@@ -169,7 +169,7 @@ fn a_launch_does_not_start_while_an_update_downloads() {
     let account = account_with_backup(&app.repo.launcher_backups_dir(), "Main", "settings");
     app.state.push_account(account.clone());
 
-    let task = app.update(Message::LaunchAccount(account.id));
+    let task = app.update(Message::Launch(LaunchMessage::LaunchAccount(account.id)));
 
     assert_eq!(task.units(), 0);
     assert_eq!(app.launch.launch_preflight_account, None);

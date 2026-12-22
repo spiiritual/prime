@@ -14,6 +14,7 @@ use ::accounts::presets::{GameSettingsProfileMetadata, GameSettingsProfilePurpos
 use ::accounts::profile::AccountProfile;
 
 use crate::accounts::details::{AccountAvailability, Busy};
+use crate::launch::{LaunchMessage, StatusLaunchFailure, UnavailableLaunchWarning};
 use crate::live_match::data::{MatchPhase, indicator_detail};
 use crate::login::LoginMessage;
 use crate::login::dialogs::{
@@ -27,9 +28,8 @@ use crate::widgets::{
 };
 use crate::{
     Dialog, ImageViewerImage, LoadoutTab, MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange,
-    PresetNamePrompt, PresetNameTarget, PrimeApp, QuitAction, SettingsChange, StatusKind,
-    StatusLaunchFailure, Tab, UnavailableLaunchWarning, appear_progress, status_bar_visible,
-    status_spinner_active,
+    PresetNamePrompt, PresetNameTarget, PrimeApp, QuitAction, SettingsChange, StatusKind, Tab,
+    appear_progress, status_bar_visible, status_spinner_active,
 };
 
 /// Without its one-pixel border line.
@@ -371,7 +371,7 @@ impl PrimeApp {
         .padding([10, 12])
         .width(Length::Fill)
         .style(move |_, button_status| status_control_style(button_status, is_open))
-        .on_press(Message::ToggleStatusMenu);
+        .on_press(Message::Launch(LaunchMessage::ToggleStatusMenu));
 
         Some(anchored_popover_above(
             control,
@@ -1129,7 +1129,7 @@ fn status_menu_item(status: PresenceStatus, is_selected: bool) -> Element<'stati
     .padding([8, 10])
     .width(Length::Fill)
     .style(move |_, button_status| menu_item_style(button_status, is_selected))
-    .on_press(Message::PresenceStatusPicked(status))
+    .on_press(Message::Launch(LaunchMessage::PresenceStatusPicked(status)))
     .into()
 }
 
@@ -1618,12 +1618,17 @@ fn unavailable_launch_prompt_overlay(warning: &UnavailableLaunchWarning) -> Elem
             warning.reason.as_str(),
         )]),
         vec![
-            dialog_button("Cancel", Some(Message::CancelUnavailableLaunch)),
+            dialog_button(
+                "Cancel",
+                Some(Message::Launch(LaunchMessage::CancelUnavailableLaunch)),
+            ),
             dialog_action(
                 theme::Icon::Play,
                 "Launch anyway",
                 theme::danger_button_style,
-                Some(Message::LaunchAnyway(warning.account_id)),
+                Some(Message::Launch(LaunchMessage::LaunchAnyway(
+                    warning.account_id,
+                ))),
             ),
         ],
     )
@@ -1678,12 +1683,17 @@ fn status_launch_failed_prompt_overlay(failure: &StatusLaunchFailure) -> Element
             failure.error.as_str(),
         )]),
         vec![
-            dialog_button("Cancel", Some(Message::CancelStatusLaunch)),
+            dialog_button(
+                "Cancel",
+                Some(Message::Launch(LaunchMessage::CancelStatusLaunch)),
+            ),
             dialog_action(
                 theme::Icon::Play,
                 "Launch online",
                 theme::danger_button_style,
-                Some(Message::LaunchOnline(failure.account_id)),
+                Some(Message::Launch(LaunchMessage::LaunchOnline(
+                    failure.account_id,
+                ))),
             ),
         ],
     )
