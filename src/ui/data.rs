@@ -13,19 +13,19 @@ use crate::launch::{
     close_riot_client_processes, close_riot_processes, launch_riot_login_capture, launch_valorant,
     riot_client_window_is_visible, valorant_window_is_visible,
 };
+use crate::login::files::{
+    CapturedLauncherSession, LauncherSessionError, apply_launcher_session_backup,
+    capture_current_launcher_session, clear_existing_launcher_data_dirs,
+    persist_refreshed_refresh_token, read_backup_refresh_token, remove_launcher_session_backup,
+    remove_legacy_launcher_backups, remove_unreferenced_launcher_backups,
+    sync_current_launcher_session_backup, sync_signed_in_launcher_session,
+};
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::riot::client::{ApiCredentials, RiotApi};
 use crate::riot::content::{
     AccessoryCatalog, BundleCatalog, ContractCatalog, CurrencyCatalog, ResolvedAccessory,
     ResolvedBundle, ResolvedContract, ResolvedContractReward, ResolvedCurrency, ResolvedSkin,
     ResolvedWeapon, SkinCatalog, ValorantContentApi, WeaponCatalog,
-};
-use crate::riot::launcher_session::{
-    CapturedLauncherSession, LauncherSessionError, apply_launcher_session_backup,
-    capture_current_launcher_session, clear_existing_launcher_data_dirs,
-    persist_refreshed_refresh_token, read_backup_refresh_token, remove_launcher_session_backup,
-    remove_legacy_launcher_backups, remove_unreferenced_launcher_backups,
-    sync_current_launcher_session_backup, sync_signed_in_launcher_session,
 };
 use crate::riot::models::{
     AccessoryStoreOffer, BonusStoreOffer, ContractsResponse, GameContentResponse,

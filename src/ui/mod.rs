@@ -1086,7 +1086,7 @@ enum Message {
     /// Re-capture for the given account finished; the capture is staged in its own slot.
     LauncherSessionLoginStarted(
         AccountId,
-        Result<crate::riot::launcher_session::CapturedLauncherSession, String>,
+        Result<crate::login::files::CapturedLauncherSession, String>,
     ),
     RefreshProfileIdentity(AccountId),
     ProfileIdentityLoaded(AccountId, Result<RefreshedProfileIdentity, String>),

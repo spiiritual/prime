@@ -1,5 +1,6 @@
 //! Signing in as a Riot account. Nothing here depends on account profiles.
 
+pub mod files;
 pub mod input;
 
 use std::fmt;

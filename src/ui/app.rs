@@ -5,11 +5,11 @@ use std::path::Path;
 use crate::account::{AccountPenaltyStatus, AccountProfile, CompetitiveRank};
 use crate::account_transfer::{export_account, import_account};
 use crate::image_cache::{CacheUsage, ImageCache};
-use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
-use crate::riot::auth::{RedirectTokens, parse_redirect_tokens};
-use crate::riot::launcher_session::{
+use crate::login::files::{
     CapturedLauncherSession, adopt_launcher_session_backup, remove_launcher_session_backup,
 };
+use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
+use crate::riot::auth::{RedirectTokens, parse_redirect_tokens};
 use crate::secret_clipboard::copy_secret_text;
 use crate::storage::{AccountRepository, StoredState};
 use crate::updater::{UpdateCheckOutcome, check_for_update, download_and_prepare_update};
