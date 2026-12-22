@@ -188,8 +188,8 @@ behind a `test-support` feature, enabled only in `[dev-dependencies]`.
 `crates/platform/src/`: `files.rs` (synced writes and atomic replace), `http_error.rs` (request
 errors with URL secrets redacted), `image_cache.rs`, `logging.rs`, `log_export.rs`, `updater.rs`,
 `file_dialog.rs`, `secret_clipboard.rs`, `single_instance.rs`, `real_pc.rs` (the switch only `main`
-turns on; until then `aim`'s raw mouse cursor and window calls and every request to the Riot
-Client's local API do nothing), `unknown_fields.rs` (`UnknownFields`) and `lib.rs`
+turns on; until then `aim`'s cursor calls, active-window lookups and raw mouse reader, and every
+request to the Riot Client's local API, do nothing), `unknown_fields.rs` (`UnknownFields`) and `lib.rs`
 (`non_empty_string`).
 
 `crates/riot/src/`: the Riot HTTP client (`client.rs`), endpoints, response models, the public

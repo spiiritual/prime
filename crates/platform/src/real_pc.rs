@@ -1,6 +1,7 @@
-//! A switch for two things tests must not do on the PC they run on: the cursor and window calls in
-//! `aim::raw_mouse`, and requests to the Riot Client's local API (`riot::local_client`). It starts off
-//! and only Prime's `main` turns it on, so no test binary does either, whichever crate it tests.
+//! A switch for two things tests must not do on the PC they run on: touch the mouse (the cursor
+//! calls, active-window lookups and raw mouse reader in `aim::raw_mouse`), and send requests to the
+//! Riot Client's local API (`riot::local_client`). It starts off and only Prime's `main` turns it
+//! on, so no test binary does either, whichever crate it tests.
 //! Nothing else is gated: closing processes and the Riot Client's live login folder aren't.
 
 use std::sync::atomic::{AtomicBool, Ordering};

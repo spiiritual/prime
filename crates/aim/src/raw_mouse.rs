@@ -316,6 +316,10 @@ pub struct Reader {
 impl Reader {
     /// Starts reading raw mouse input for `take_input`, or returns `None` if it couldn't.
     pub fn start() -> Option<Self> {
+        // Tests must never register for the real mouse's raw input.
+        if !real_pc::allowed() {
+            return None;
+        }
         // Input left from before would jump the crosshair.
         take_input();
         let (ready, started) = std::sync::mpsc::channel();
@@ -468,6 +472,9 @@ unsafe fn read_packet(lparam: LPARAM) -> Option<((i32, i32), bool)> {
 mod tests {
     use super::*;
 
+    /// Held by the tests that use `GRAB`, since tests run at the same time.
+    static GRAB_TESTS: Mutex<()> = Mutex::new(());
+
     #[test]
     fn the_cursor_turns_from_where_it_was_and_goes_back_only_near_the_edge() {
         let clip = RECT {
@@ -509,6 +516,7 @@ mod tests {
 
     #[test]
     fn the_cursor_is_left_alone_until_main_allows_it() {
+        // A test thread never has an active window, so this passes without the guards too.
         assert_eq!(
             recentre_cursor(Area {
                 x: 0.0,
@@ -523,6 +531,7 @@ mod tests {
 
     #[test]
     fn release_cursor_leaves_the_grab_alone_until_main_allows_it() {
+        let _grab = GRAB_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let point = POINT::default();
         *GRAB.lock().unwrap_or_else(|e| e.into_inner()) = Some(Grab {
             clip: RECT::default(),
@@ -533,6 +542,26 @@ mod tests {
         // Taken before asserting, so a failure leaves no grab behind for other tests.
         let held = GRAB.lock().unwrap_or_else(|e| e.into_inner()).take();
         assert!(held.is_some());
+    }
+
+    #[test]
+    fn hold_cursor_leaves_the_cursor_alone_until_main_allows_it() {
+        let _grab = GRAB_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        hold_cursor();
+        let held = GRAB.lock().unwrap_or_else(|e| e.into_inner()).take();
+        // Freed before asserting, so a failure doesn't leave the real cursor clipped.
+        if held.is_some() {
+            // SAFETY: a null rectangle frees the cursor.
+            unsafe {
+                ClipCursor(null());
+            }
+        }
+        assert!(held.is_none());
+    }
+
+    #[test]
+    fn the_reader_does_not_start_until_main_allows_it() {
+        assert!(Reader::start().is_none());
     }
 
     #[test]
