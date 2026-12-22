@@ -1,6 +1,7 @@
-//! Whether this process may touch the PC it runs on: move or clip the real cursor, or reach the
-//! Riot Client running here. It starts off and only Prime's `main` turns it on, so no test binary
-//! can, whichever crate it tests.
+//! A switch for two things tests must not do on the PC they run on: the cursor and window calls in
+//! `raw_mouse`, and requests to the Riot Client's local API (`riot::local_client`). It starts off
+//! and only Prime's `main` turns it on, so no test binary does either, whichever crate it tests.
+//! Nothing else is gated: closing processes and the Riot Client's live login folder aren't.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

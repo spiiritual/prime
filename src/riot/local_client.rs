@@ -85,7 +85,12 @@ fn lockfile_path() -> Option<PathBuf> {
     )
 }
 
+/// Every request to the local API starts here, so this is where tests are kept from the Riot
+/// Client running on this PC.
 fn read_lockfile() -> Option<LocalApiAuth> {
+    if !crate::real_pc::allowed() {
+        return None;
+    }
     lockfile_path()
         .and_then(|path| std::fs::read_to_string(path).ok())
         .and_then(|contents| parse_lockfile(&contents))

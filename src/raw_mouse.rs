@@ -512,6 +512,20 @@ mod tests {
     }
 
     #[test]
+    fn release_cursor_leaves_the_grab_alone_until_main_allows_it() {
+        let point = POINT::default();
+        *GRAB.lock().unwrap_or_else(|e| e.into_inner()) = Some(Grab {
+            clip: RECT::default(),
+            centre: None,
+            last: point,
+        });
+        release_cursor();
+        // Taken before asserting, so a failure leaves no grab behind for other tests.
+        let held = GRAB.lock().unwrap_or_else(|e| e.into_inner()).take();
+        assert!(held.is_some());
+    }
+
+    #[test]
     fn each_click_keeps_the_counts_read_before_it() {
         let mut input = Input::default();
         input.read((10, 0), false);
