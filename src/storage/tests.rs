@@ -400,3 +400,19 @@ fn rejects_unsupported_storage_version() {
 
     assert!(matches!(error, StorageError::UnsupportedVersion(0)));
 }
+
+#[test]
+fn a_full_accounts_file_saves_unchanged() {
+    let fixture = include_str!("../../tests/fixtures/accounts-full.json");
+    let dir = tempdir().expect("temp dir");
+    let original = dir.path().join("original.json");
+    fs::write(&original, fixture).expect("fixture");
+    let state = AccountRepository::new(&original).load().expect("load");
+
+    let saved = dir.path().join("saved.json");
+    AccountRepository::new(&saved).save(&state).expect("save");
+
+    let json = |contents: &str| serde_json::from_str::<serde_json::Value>(contents).expect("JSON");
+    let saved = fs::read_to_string(saved).expect("saved file");
+    assert_eq!(json(&saved), json(fixture));
+}

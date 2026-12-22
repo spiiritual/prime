@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "accounts": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "display_name": "Main",
+      "puuid": "puuid-a",
+      "game_name": "Player",
+      "tag_line": "NA1",
+      "shard": "na",
+      "session": {
+        "access_token": "access-token",
+        "id_token": "id-token",
+        "entitlements_token": "entitlements-token",
+        "token_type": "Bearer",
+        "expires_at_unix": 1800000000,
+        "session_from_a_newer_prime": "kept"
+      },
+      "launcher_session": {
+        "data_dir": "launcher-backups/00000000-0000-4000-8000-000000000001/Data",
+        "captured_at_unix": 1790000000,
+        "puuid": "puuid-a",
+        "backup_from_a_newer_prime": { "kept": true }
+      },
+      "competitive_rank": {
+        "tier": 15,
+        "rank_name": "Gold 1",
+        "ranked_rating": 42,
+        "rank_from_a_newer_prime": [1, 2]
+      },
+      "account_level": 120,
+      "region": "latam",
+      "player_card_id": "card-id",
+      "account_from_a_newer_prime": "kept"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "display_name": "Alt",
+      "puuid": "puuid-b",
+      "game_name": "Other",
+      "tag_line": "EUW",
+      "shard": "eu",
+      "session": {
+        "access_token": "access-token-b",
+        "id_token": null,
+        "entitlements_token": null,
+        "token_type": "Bearer",
+        "expires_at_unix": null
+      },
+      "launcher_session": null,
+      "competitive_rank": null,
+      "account_level": null,
+      "region": "eu",
+      "player_card_id": null
+    }
+  ],
+  "selected_account": "00000000-0000-4000-8000-000000000002",
+  "riot_client_path": "C:\\Riot Games\\Riot Client\\RiotClientServices.exe",
+  "minimize_on_close": false,
+  "live_match_weapons": ["weapon-a", "weapon-b"],
+  "presence_status": "invisible",
+  "chat_proxy": false,
+  "aim_trainer": {
+    "sensitivity": 0.35,
+    "dpi": 1600,
+    "best": {
+      "score": 90,
+      "misses": 4,
+      "bursts": 6,
+      "avg_reaction_ms": 410,
+      "duration_ms": 61000,
+      "sensitivity": 0.35,
+      "dpi": 1600,
+      "finished_at_unix": 1790000001,
+      "run_from_a_newer_prime": "kept"
+    },
+    "best_easy": {
+      "score": 30,
+      "misses": 1,
+      "bursts": 7,
+      "avg_reaction_ms": null,
+      "duration_ms": 45000,
+      "finished_at_unix": 1790000002
+    },
+    "best_normal": {
+      "score": 60,
+      "misses": 2,
+      "bursts": 7,
+      "avg_reaction_ms": 500,
+      "duration_ms": 50000,
+      "sensitivity": 0.5,
+      "dpi": 800,
+      "finished_at_unix": 1790000003
+    },
+    "difficulty": "hard",
+    "sensitivity_mode": "windows",
+    "view_mode": "2d",
+    "fullscreen": true,
+    "trainer_from_a_newer_prime": "kept"
+  },
+  "disabled_experiments": ["an-experiment"],
+  "state_from_a_newer_prime": "kept"
+}
