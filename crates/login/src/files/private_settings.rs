@@ -8,13 +8,13 @@ pub(crate) fn private_settings_refresh_token(contents: &str) -> Option<String> {
     yaml_path_value(contents, &PSL_REFRESH_TOKEN_PATH)
 }
 
-/// Reads the PUUID of the account Riot Client remembers from the `sub` claim of its stored ID
-/// token. The token is decoded locally, not verified; it only identifies which login was saved.
 /// Whether the settings hold a remembered login, without handing its token out.
 pub fn has_private_settings_refresh_token(contents: &str) -> bool {
     private_settings_refresh_token(contents).is_some()
 }
 
+/// Reads the PUUID of the account Riot Client remembers from the `sub` claim of its stored ID
+/// token. The token is decoded locally, not verified; it only identifies which login was saved.
 pub fn private_settings_signed_in_puuid(contents: &str) -> Option<String> {
     let id_token = yaml_path_value(contents, &PSL_ID_TOKEN_PATH)?;
 

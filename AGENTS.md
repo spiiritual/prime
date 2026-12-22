@@ -167,7 +167,7 @@ Off by default, so release builds leave it out.
 
 ## Code layout
 
-The workspace is being split into crates (`docs/superpowers/specs/2026-12-22-crates-design.md`). The
+The workspace is split into crates (`docs/superpowers/specs/2026-12-22-crates-design.md`). The
 root package `prime` is the app, and the others live in `crates/`.
 
 | Crate | Holds | May use |
