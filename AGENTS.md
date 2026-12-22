@@ -15,8 +15,8 @@ gh workflow run release.yml -f channel=beta # a beta, for people who joined beta
 ```
 
 GitHub Actions: `ci.yml` runs, on pushes to master and on PRs, clippy (warnings denied) with all
-targets and again without them (a build without `test-support`), the tests, and `cargo check
---all-targets` for each crate in `crates/` on its own.
+targets and again without them (a build without `test-support`), the tests, and `cargo check`,
+with and without `--all-targets`, for each crate in `crates/` on its own.
 `release.yml` (run by hand; inputs `channel`, `bump`, `version`, `notes`) downloads the latest release so Velopack
 can build a delta, then runs `scripts/release.ps1 -Publish`, which pushes the release commit and tag to
 master. Pull afterwards. Dependabot opens one grouped Cargo PR weekly and Actions bumps monthly.
@@ -183,7 +183,8 @@ root package `prime` is the app, and the others live in `crates/`. Only `platfor
 `login`, `riot` and `accounts` never depend on `iced`, so neither do `platform` and `aim`. The
 version and dependency versions are set once, in the root `Cargo.toml` (`[workspace.package]` and
 `[workspace.dependencies]`); crates inherit them, set `publish = false` and list only the
-dependencies and `windows-sys` features they use. Helpers that only another crate's tests need are
+dependencies and `windows-sys` features they use. A crate's folder and package names must match,
+since CI and `release.ps1` go by the folder. Helpers that only another crate's tests need are
 behind a `test-support` feature, enabled only in `[dev-dependencies]`.
 
 `crates/platform/src/`: `files.rs` (synced writes and atomic replace), `http_error.rs` (request

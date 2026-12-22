@@ -299,7 +299,7 @@ pub async fn refreshed_api_session(
 /// The Riot Client's own session when it's signed in on this PC as this account, so Prime doesn't
 /// refresh a second session alongside the game's. Riot asking for Riot Mobile verification
 /// before ranked lined up with Prime polling through a second session.
-pub async fn riot_client_session(login: &LoginInput) -> Option<ApiSession> {
+async fn riot_client_session(login: &LoginInput) -> Option<ApiSession> {
     let puuid = login.puuid.as_deref().or_else(|| {
         login
             .launcher_session
