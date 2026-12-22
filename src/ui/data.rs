@@ -11,7 +11,6 @@ use crate::account::{
 use crate::image_cache::ImageCache;
 use crate::launch::{
     close_riot_client_processes, close_riot_processes, launch_riot_login_capture, launch_valorant,
-    riot_client_window_is_visible, valorant_window_is_visible,
 };
 use crate::login::files::{
     CapturedLauncherSession, LauncherSessionError, apply_launcher_session_backup,

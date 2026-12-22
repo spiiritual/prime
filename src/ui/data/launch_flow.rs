@@ -1,4 +1,5 @@
 use super::*;
+use crate::launch::{VALORANT_OPEN_POLL_INTERVAL, VALORANT_OPEN_TIMEOUT, wait_for_valorant_window};
 use crate::login::requests;
 use crate::login::session::{reauth_launcher_backup, resolve_session_shard};
 
@@ -153,60 +154,6 @@ pub(in crate::ui) fn require_launcher_session(
 
 pub(in crate::ui) const LOGIN_CAPTURE_TIMEOUT: Duration = Duration::from_secs(600);
 pub(in crate::ui) const LOGIN_CAPTURE_POLL_INTERVAL: Duration = Duration::from_secs(2);
-pub(in crate::ui) const VALORANT_OPEN_TIMEOUT: Duration = Duration::from_secs(300);
-pub(in crate::ui) const VALORANT_OPEN_POLL_INTERVAL: Duration = Duration::from_secs(1);
-pub(in crate::ui) const SHOP_RESET_CHECK_INTERVAL: Duration = Duration::from_secs(1);
-
-pub(in crate::ui) async fn wait_for_valorant_window(
-    timeout: Duration,
-    poll_interval: Duration,
-) -> Result<(), String> {
-    let started = std::time::Instant::now();
-
-    while started.elapsed() < timeout {
-        if check_valorant_window().await? {
-            return Ok(());
-        }
-
-        tokio::time::sleep(poll_interval).await;
-    }
-
-    Err(
-        "sent VALORANT launch request to Riot Client, but a visible VALORANT window was not detected"
-            .to_string(),
-    )
-}
-
-async fn check_valorant_window() -> Result<bool, String> {
-    tokio::task::spawn_blocking(valorant_window_is_visible)
-        .await
-        .map_err(|error| format!("failed to join VALORANT window check task: {error}"))?
-        .map_err(|error| error.to_string())
-}
-
-/// Whether a VALORANT process is running. A failed check counts as not running.
-pub(in crate::ui) async fn valorant_is_running() -> bool {
-    tokio::task::spawn_blocking(crate::launch::valorant_process_is_running)
-        .await
-        .ok()
-        .and_then(Result::ok)
-        .unwrap_or(false)
-}
-
-pub(in crate::ui) async fn start_chat_proxy(
-    status: crate::riot::chat_proxy::PresenceStatus,
-) -> Result<crate::riot::chat_proxy::ChatProxy, String> {
-    crate::riot::chat_proxy::ChatProxy::start(status)
-        .await
-        .map_err(|error| error.to_string())
-}
-
-pub(in crate::ui) async fn check_riot_client_window_visible() -> Result<bool, String> {
-    tokio::task::spawn_blocking(riot_client_window_is_visible)
-        .await
-        .map_err(|error| format!("failed to join Riot Client window check task: {error}"))?
-        .map_err(|error| error.to_string())
-}
 
 /// Closes VALORANT and Riot Client, saves the signed-in account's live login to its backup, clears
 /// the live login and reopens Riot Client for a sign-in. Riot may have rotated the signed-in

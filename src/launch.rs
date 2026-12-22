@@ -1,10 +1,13 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 use std::{env, fs};
 
 use thiserror::Error;
 
 use std::os::windows::process::CommandExt;
+
+use crate::riot::chat_proxy::{ChatProxy, PresenceStatus};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -287,6 +290,58 @@ fn collect_riot_client_paths(value: &serde_json::Value, paths: &mut Vec<PathBuf>
         }
         _ => {}
     }
+}
+
+pub const VALORANT_OPEN_TIMEOUT: Duration = Duration::from_secs(300);
+pub const VALORANT_OPEN_POLL_INTERVAL: Duration = Duration::from_secs(1);
+
+pub async fn wait_for_valorant_window(
+    timeout: Duration,
+    poll_interval: Duration,
+) -> Result<(), String> {
+    let started = std::time::Instant::now();
+
+    while started.elapsed() < timeout {
+        if check_valorant_window().await? {
+            return Ok(());
+        }
+
+        tokio::time::sleep(poll_interval).await;
+    }
+
+    Err(
+        "sent VALORANT launch request to Riot Client, but a visible VALORANT window was not detected"
+            .to_string(),
+    )
+}
+
+async fn check_valorant_window() -> Result<bool, String> {
+    tokio::task::spawn_blocking(valorant_window_is_visible)
+        .await
+        .map_err(|error| format!("failed to join VALORANT window check task: {error}"))?
+        .map_err(|error| error.to_string())
+}
+
+/// Whether a VALORANT process is running. A failed check counts as not running.
+pub async fn valorant_is_running() -> bool {
+    tokio::task::spawn_blocking(valorant_process_is_running)
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .unwrap_or(false)
+}
+
+pub async fn start_chat_proxy(status: PresenceStatus) -> Result<ChatProxy, String> {
+    ChatProxy::start(status)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+pub async fn check_riot_client_window_visible() -> Result<bool, String> {
+    tokio::task::spawn_blocking(riot_client_window_is_visible)
+        .await
+        .map_err(|error| format!("failed to join Riot Client window check task: {error}"))?
+        .map_err(|error| error.to_string())
 }
 
 #[derive(Debug, Error)]

@@ -5,6 +5,7 @@ use std::path::Path;
 use crate::account::{AccountPenaltyStatus, AccountProfile, CompetitiveRank};
 use crate::account_transfer::{export_account, import_account};
 use crate::image_cache::{CacheUsage, ImageCache};
+use crate::launch::{check_riot_client_window_visible, start_chat_proxy, valorant_is_running};
 use crate::login::files::{
     CapturedLauncherSession, adopt_launcher_session_backup, remove_launcher_session_backup,
 };
@@ -28,9 +29,8 @@ use super::data::image_assets::{
     cache_player_card_art, cache_rank_icons, fetch_current_client_version,
 };
 use super::data::launch_flow::{
-    PreviousAccountSync, check_riot_client_window_visible, finish_account_capture,
-    finish_verified_launcher_session_login, launch_account, load_accounts, prepare_login_capture,
-    start_chat_proxy, start_current_account_capture, valorant_is_running,
+    PreviousAccountSync, finish_account_capture, finish_verified_launcher_session_login,
+    launch_account, load_accounts, prepare_login_capture, start_current_account_capture,
 };
 use super::data::live_match::{LiveMatchError, fetch_live_match, pick_shown_weapon, shown_weapons};
 use super::data::loadout::fetch_loadout;

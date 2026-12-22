@@ -33,7 +33,7 @@ use data::game_settings::{
 };
 use data::image_assets::PlayerCardArt;
 use data::launch_flow::CapturedAccountDraft;
-use data::launch_flow::{LaunchAccountResult, LoadedAccounts, SHOP_RESET_CHECK_INTERVAL};
+use data::launch_flow::{LaunchAccountResult, LoadedAccounts};
 use data::live_match::{LiveMatch, LiveMatchError, LiveMatchResult};
 use data::loadout::{LoadoutResult, LoadoutSummary};
 use data::shop::{StoreSummary, StorefrontResult};
@@ -44,6 +44,7 @@ use data::shop::{StoreSummary, StorefrontResult};
 const CHAT_PROXY_PAUSED: bool = !cfg!(test);
 
 const LOADING_TICK_INTERVAL: Duration = Duration::from_millis(120);
+const SHOP_RESET_CHECK_INTERVAL: Duration = Duration::from_secs(1);
 const LAUNCH_PROGRESS_CHECK_INTERVAL: Duration = Duration::from_secs(1);
 const ACCOUNT_AVAILABILITY_REFRESH_INTERVAL: Duration = Duration::from_secs(60);
 const RIOT_CLIENT_CHECK_INTERVAL: Duration = Duration::from_secs(5);
