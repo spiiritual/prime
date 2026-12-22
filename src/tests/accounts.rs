@@ -286,7 +286,7 @@ fn opening_accounts_during_a_launch_keeps_the_launch_progress() {
     let dir = tempdir().expect("temp dir");
     let (mut app, account) = accounts_tab_app(dir.path());
     app.active_tab = crate::Tab::Settings;
-    app.launching_account = Some(account.id);
+    app.launch.launching_account = Some(account.id);
     app.status = Status::info("Riot Client is open; waiting for VALORANT");
 
     let _ = app.update(Message::TabSelected(crate::Tab::Accounts));

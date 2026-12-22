@@ -19,6 +19,7 @@ use crate::accounts::details::{
 };
 use crate::aim_trainer::{AimMessage, AimPhase, AimTrainerTab};
 use crate::app_data::{cache_account_api_context, typed_riot_client_path};
+use crate::launch::LaunchUi;
 use crate::live_match::data::{LiveMatchError, fetch_live_match, pick_shown_weapon, shown_weapons};
 use crate::loadout::data::fetch_loadout;
 use crate::login::{LoginMessage, LoginUi};
@@ -70,7 +71,6 @@ impl PrimeApp {
                 riot_client_path_input: String::new(),
                 status: Status::progress("Loading accounts"),
                 account_switcher_open: false,
-                status_menu_open: false,
                 open_account_menu: None,
                 confirm_delete_account: None,
                 store_summary: None,
@@ -105,14 +105,7 @@ impl PrimeApp {
                 settings_check: None,
                 confirm_settings_change: None,
                 confirm_delete_settings_profile: None,
-                launch_preflight_account: None,
-                unavailable_launch_warning: None,
-                launching_account: None,
-                launch_progress_checking: false,
-                launch_client_open: false,
-                chat_proxy: None,
-                riot_client_checking: false,
-                status_launch_failure: None,
+                launch: LaunchUi::default(),
                 confirm_quit: None,
                 window_minimized: false,
                 status_changed_at: iced::time::Instant::now(),
@@ -208,11 +201,11 @@ impl PrimeApp {
             ),
             (self.preset_name_prompt.is_some(), Dialog::PresetName),
             (
-                self.unavailable_launch_warning.is_some(),
+                self.launch.unavailable_launch_warning.is_some(),
                 Dialog::UnavailableLaunch,
             ),
             (
-                self.status_launch_failure.is_some(),
+                self.launch.status_launch_failure.is_some(),
                 Dialog::StatusLaunchFailed,
             ),
             (
@@ -268,16 +261,16 @@ impl PrimeApp {
             Message::CancelDeleteSettingsProfile
         } else if self.preset_name_prompt.is_some() {
             Message::CancelPresetName
-        } else if self.unavailable_launch_warning.is_some() {
+        } else if self.launch.unavailable_launch_warning.is_some() {
             Message::CancelUnavailableLaunch
-        } else if self.status_launch_failure.is_some() {
+        } else if self.launch.status_launch_failure.is_some() {
             Message::CancelStatusLaunch
         } else if self.app_update_status.prompt_update().is_some() {
             Message::DismissAppUpdate
         } else if self.open_bundle_details().is_some() {
             Message::CloseBundleDetails
         } else if self.account_switcher_open
-            || self.status_menu_open
+            || self.launch.status_menu_open
             || self.open_account_menu.is_some()
             || self.open_preset_menu.is_some()
             || self.open_weapon_picker.is_some()
@@ -299,7 +292,7 @@ impl PrimeApp {
 
     fn close_popovers(&mut self) {
         self.account_switcher_open = false;
-        self.status_menu_open = false;
+        self.launch.status_menu_open = false;
         self.open_account_menu = None;
         self.open_preset_menu = None;
         self.open_weapon_picker = None;
@@ -402,7 +395,7 @@ impl PrimeApp {
                 self.bundle_details = None;
                 self.open_weapon_picker = None;
                 self.close_account_surfaces();
-                self.unavailable_launch_warning = None;
+                self.launch.unavailable_launch_warning = None;
                 Task::batch([
                     ended_run,
                     self.load_active_tab(),
@@ -455,7 +448,7 @@ impl PrimeApp {
 
                 self.image_viewer = None;
                 self.close_account_surfaces();
-                self.unavailable_launch_warning = None;
+                self.launch.unavailable_launch_warning = None;
                 self.clear_selected_account_views();
                 // Ends a "loading updated shop" toast for the account just left.
                 self.clear_progress_status();
@@ -923,7 +916,7 @@ impl PrimeApp {
                 // A running proxy keeps carrying chat; the next launch follows the setting.
                 self.state.chat_proxy = enabled;
                 if !self.status_control_visible() {
-                    self.status_menu_open = false;
+                    self.launch.status_menu_open = false;
                 }
                 self.save_task()
             }
@@ -1901,7 +1894,9 @@ impl PrimeApp {
                 Task::none()
             }
             Message::LaunchAccount(id) => {
-                if self.launching_account.is_some() || self.launch_preflight_account.is_some() {
+                if self.launch.launching_account.is_some()
+                    || self.launch.launch_preflight_account.is_some()
+                {
                     return Task::none();
                 }
 
@@ -1938,8 +1933,8 @@ impl PrimeApp {
                 }
 
                 self.close_account_surfaces();
-                self.unavailable_launch_warning = None;
-                self.launch_preflight_account = Some(id);
+                self.launch.unavailable_launch_warning = None;
+                self.launch.launch_preflight_account = Some(id);
                 self.clear_progress_status();
 
                 Task::perform(
@@ -1950,11 +1945,11 @@ impl PrimeApp {
                 )
             }
             Message::LaunchPreflightChecked(check, valorant_running) => {
-                if self.launch_preflight_account != Some(check.account_id) {
+                if self.launch.launch_preflight_account != Some(check.account_id) {
                     return Task::none();
                 }
 
-                self.launch_preflight_account = None;
+                self.launch.launch_preflight_account = None;
                 self.account_availability
                     .insert(check.account_id, check.availability.clone());
                 self.account_availability_checked_at
@@ -1988,11 +1983,12 @@ impl PrimeApp {
                 }
 
                 if !warnings.is_empty() {
-                    self.unavailable_launch_warning = Some(crate::UnavailableLaunchWarning {
-                        account_id: account.id,
-                        display_name: account.display_name,
-                        reason: warnings.join(" "),
-                    });
+                    self.launch.unavailable_launch_warning =
+                        Some(crate::UnavailableLaunchWarning {
+                            account_id: account.id,
+                            display_name: account.display_name,
+                            reason: warnings.join(" "),
+                        });
                     // The warning dialog asks instead.
                     self.clear_progress_status();
                     return Task::none();
@@ -2019,16 +2015,18 @@ impl PrimeApp {
             }
             Message::CancelUnavailableLaunch => {
                 cancel_unavailable_launch_state(
-                    &mut self.unavailable_launch_warning,
-                    &mut self.launch_preflight_account,
-                    &mut self.launching_account,
-                    &mut self.launch_progress_checking,
+                    &mut self.launch.unavailable_launch_warning,
+                    &mut self.launch.launch_preflight_account,
+                    &mut self.launch.launching_account,
+                    &mut self.launch.launch_progress_checking,
                 );
                 self.clear_progress_status();
                 Task::none()
             }
             Message::LaunchAnyway(id) => {
-                if self.launching_account.is_some() || self.launch_preflight_account.is_some() {
+                if self.launch.launching_account.is_some()
+                    || self.launch.launch_preflight_account.is_some()
+                {
                     return Task::none();
                 }
 
@@ -2039,12 +2037,12 @@ impl PrimeApp {
                     return Task::none();
                 }
 
-                let Some(warning) = self.unavailable_launch_warning.take() else {
+                let Some(warning) = self.launch.unavailable_launch_warning.take() else {
                     return Task::none();
                 };
 
                 if warning.account_id != id {
-                    self.unavailable_launch_warning = Some(warning);
+                    self.launch.unavailable_launch_warning = Some(warning);
                     return Task::none();
                 }
 
@@ -2063,11 +2061,11 @@ impl PrimeApp {
             }
             Message::ChatProxyStarted(account_id, result) => {
                 // Cancelled or replaced while the proxy started; dropping it stops it.
-                if self.launching_account != Some(account_id) {
+                if self.launch.launching_account != Some(account_id) {
                     return Task::none();
                 }
                 let Some(account) = self.account_by_id(account_id).cloned() else {
-                    self.launching_account = None;
+                    self.launch.launching_account = None;
                     self.set_status(Status::error("Account profile no longer exists"));
                     return Task::none();
                 };
@@ -2075,15 +2073,15 @@ impl PrimeApp {
                 match result {
                     Ok(proxy) => {
                         let port = proxy.config_port();
-                        self.chat_proxy = Some(proxy);
+                        self.launch.chat_proxy = Some(proxy);
                         self.run_account_launch(account, Some(port))
                     }
                     Err(error) if !self.state.presence_status.is_online() => {
-                        self.launching_account = None;
-                        self.launch_progress_checking = false;
+                        self.launch.launching_account = None;
+                        self.launch.launch_progress_checking = false;
                         self.clear_progress_status();
                         self.close_popovers();
-                        self.status_launch_failure = Some(crate::StatusLaunchFailure {
+                        self.launch.status_launch_failure = Some(crate::StatusLaunchFailure {
                             account_id,
                             display_name: account.display_name,
                             status: self.state.presence_status,
@@ -2094,7 +2092,7 @@ impl PrimeApp {
                     Err(error) => {
                         // Online looks the same without the proxy; only changing it needs one.
                         // The launch restarts Riot Client, so the last proxy has nothing left to carry.
-                        self.chat_proxy = None;
+                        self.launch.chat_proxy = None;
                         let launch = self.run_account_launch(account, None);
                         self.set_status(Status::warning(format!(
                             "Your status can't be changed this session. {error}"
@@ -2104,14 +2102,16 @@ impl PrimeApp {
                 }
             }
             Message::LaunchOnline(account_id) => {
-                if self.launching_account.is_some() || self.launch_preflight_account.is_some() {
+                if self.launch.launching_account.is_some()
+                    || self.launch.launch_preflight_account.is_some()
+                {
                     return Task::none();
                 }
-                let Some(failure) = self.status_launch_failure.take() else {
+                let Some(failure) = self.launch.status_launch_failure.take() else {
                     return Task::none();
                 };
                 if failure.account_id != account_id {
-                    self.status_launch_failure = Some(failure);
+                    self.launch.status_launch_failure = Some(failure);
                     return Task::none();
                 }
                 let Some(account) = self.account_by_id(account_id).cloned() else {
@@ -2119,88 +2119,88 @@ impl PrimeApp {
                     return Task::none();
                 };
 
-                self.launching_account = Some(account_id);
-                self.launch_progress_checking = false;
+                self.launch.launching_account = Some(account_id);
+                self.launch.launch_progress_checking = false;
                 // The launch restarts Riot Client, so the last proxy has nothing left to carry.
-                self.chat_proxy = None;
+                self.launch.chat_proxy = None;
                 self.run_account_launch(account, None)
             }
             Message::CancelStatusLaunch => {
-                self.status_launch_failure = None;
+                self.launch.status_launch_failure = None;
                 Task::none()
             }
             Message::RiotClientTick => {
-                if self.chat_proxy.is_none() || self.riot_client_checking {
+                if self.launch.chat_proxy.is_none() || self.launch.riot_client_checking {
                     return Task::none();
                 }
-                self.riot_client_checking = true;
+                self.launch.riot_client_checking = true;
                 Task::perform(
                     async { riot::local_client::riot_client_running() },
                     Message::RiotClientChecked,
                 )
             }
             Message::RiotClientChecked(riot_client_running) => {
-                self.riot_client_checking = false;
+                self.launch.riot_client_checking = false;
                 // Riot Client closed, so nothing will connect through this proxy again. During a
                 // launch it may not have started yet.
                 if !riot_client_running
-                    && self.launching_account.is_none()
-                    && self.chat_proxy.is_some()
+                    && self.launch.launching_account.is_none()
+                    && self.launch.chat_proxy.is_some()
                 {
                     log::info!("Riot Client closed");
-                    self.chat_proxy = None;
+                    self.launch.chat_proxy = None;
                 }
                 if !self.status_control_visible() {
-                    self.status_menu_open = false;
+                    self.launch.status_menu_open = false;
                 }
                 Task::none()
             }
             Message::ToggleStatusMenu => {
-                let open = !self.status_menu_open && self.status_control_visible();
+                let open = !self.launch.status_menu_open && self.status_control_visible();
                 self.close_popovers();
-                self.status_menu_open = open;
+                self.launch.status_menu_open = open;
                 Task::none()
             }
             Message::PresenceStatusPicked(status) => {
-                self.status_menu_open = false;
+                self.launch.status_menu_open = false;
                 // Loading accounts.json would undo a change made before it arrives.
                 if !self.accounts_loaded || self.state.presence_status == status {
                     return Task::none();
                 }
                 self.state.presence_status = status;
-                if let Some(proxy) = &self.chat_proxy {
+                if let Some(proxy) = &self.launch.chat_proxy {
                     proxy.set_status(status);
                 }
                 self.save_task()
             }
             Message::LaunchProgressTick => {
-                if self.launching_account.is_none() || self.launch_progress_checking {
+                if self.launch.launching_account.is_none() || self.launch.launch_progress_checking {
                     return Task::none();
                 }
 
-                self.launch_progress_checking = true;
+                self.launch.launch_progress_checking = true;
                 Task::perform(
                     check_riot_client_window_visible(),
                     Message::LaunchProgressChecked,
                 )
             }
             Message::LaunchProgressChecked(result) => {
-                self.launch_progress_checking = false;
+                self.launch.launch_progress_checking = false;
 
-                if self.launching_account.is_none() {
+                if self.launch.launching_account.is_none() {
                     return Task::none();
                 }
 
                 if matches!(result, Ok(true)) {
-                    self.launch_client_open = true;
+                    self.launch.launch_client_open = true;
                 }
 
                 Task::none()
             }
             Message::LaunchFinished(result) => match result {
                 Ok(result) => {
-                    let launched_account = self.launching_account.take();
-                    self.launch_progress_checking = false;
+                    let launched_account = self.launch.launching_account.take();
+                    self.launch.launch_progress_checking = false;
                     let mut saved_backup =
                         self.store_previous_account_backup(result.previous_account_backup);
 
@@ -2233,9 +2233,9 @@ impl PrimeApp {
                     }
                 }
                 Err(error) => {
-                    self.launching_account = None;
-                    self.launch_progress_checking = false;
-                    self.chat_proxy = None;
+                    self.launch.launching_account = None;
+                    self.launch.launch_progress_checking = false;
+                    self.launch.chat_proxy = None;
                     self.set_status(Status::error(format!("Launch failed: {error}")));
                     Task::none()
                 }
@@ -2653,7 +2653,7 @@ impl PrimeApp {
 
     pub(crate) fn close_account_surfaces(&mut self) {
         self.account_switcher_open = false;
-        self.status_menu_open = false;
+        self.launch.status_menu_open = false;
         self.close_account_action_surfaces();
     }
 
@@ -2766,7 +2766,8 @@ impl PrimeApp {
 
     /// Whether Riot Client's chat runs through Prime's proxy, so quitting Prime drops it.
     fn chat_carried(&self) -> bool {
-        self.chat_proxy
+        self.launch
+            .chat_proxy
             .as_ref()
             .is_some_and(|proxy| proxy.connected())
     }
@@ -2797,7 +2798,7 @@ impl PrimeApp {
         self.account_availability_loading
             || !self.account_ranks_loading.is_empty()
             || self.live_match_in_flight
-            || self.launch_preflight_account.is_some()
+            || self.launch.launch_preflight_account.is_some()
             || self.settings_work_in_progress()
     }
 
@@ -3131,11 +3132,11 @@ impl PrimeApp {
         let selection_changed = self.state.selected_account != Some(id);
         self.state.select_account(id);
         // Dialogs were closed when the launch was asked for; any open now were opened since.
-        self.unavailable_launch_warning = None;
+        self.launch.unavailable_launch_warning = None;
         self.clear_progress_status();
-        self.launching_account = Some(id);
-        self.launch_progress_checking = false;
-        self.launch_client_open = false;
+        self.launch.launching_account = Some(id);
+        self.launch.launch_progress_checking = false;
+        self.launch.launch_client_open = false;
 
         // Shop and Loadout show the selected account, so they reload when launching switched it.
         let reload = if selection_changed {
@@ -3155,7 +3156,7 @@ impl PrimeApp {
             )
         } else {
             // The launch restarts Riot Client, so the last proxy has nothing left to carry.
-            self.chat_proxy = None;
+            self.launch.chat_proxy = None;
             let launch = self.run_account_launch(account, None);
             if !self.state.presence_status.is_online() {
                 self.set_status(Status::warning(if crate::CHAT_PROXY_PAUSED {
@@ -3180,7 +3181,7 @@ impl PrimeApp {
     ) -> Task<Message> {
         let riot_client_path = self.state.riot_client_path.clone();
         // Only a Riot Client window seen from here on is the one this launch opens.
-        self.launch_client_open = false;
+        self.launch.launch_client_open = false;
         let backup = account.launcher_session.clone();
         let saved_sessions = self.saved_launcher_sessions();
 
@@ -3301,14 +3302,14 @@ impl PrimeApp {
     }
 
     pub(super) fn launch_in_progress(&self) -> bool {
-        self.launching_account.is_some() || self.launch_preflight_account.is_some()
+        self.launch.launching_account.is_some() || self.launch.launch_preflight_account.is_some()
     }
 
     /// Whether the status control shows: once accounts.json has loaded, whenever launches go
     /// through the chat proxy, so the status can be picked before a launch starts with it, or a
     /// proxy still runs after the setting was turned off. A running proxy takes a change at once.
     pub(super) fn status_control_visible(&self) -> bool {
-        self.accounts_loaded && (self.routes_chat() || self.chat_proxy.is_some())
+        self.accounts_loaded && (self.routes_chat() || self.launch.chat_proxy.is_some())
     }
 
     /// Whether the next launch goes through the chat proxy.

@@ -668,7 +668,7 @@ fn a_poll_result_arriving_makes_it_fresh() {
 fn a_launch_check_result_makes_it_fresh() {
     let dir = tempdir().expect("temp dir");
     let (mut app, account_id) = settings_app(dir.path());
-    app.launch_preflight_account = Some(account_id);
+    app.launch.launch_preflight_account = Some(account_id);
     let in_lobby = AccountAvailability::Unavailable(Busy::InLobby);
 
     let _ = app.update(Message::LaunchPreflightChecked(

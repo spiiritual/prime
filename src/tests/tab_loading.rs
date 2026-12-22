@@ -181,7 +181,7 @@ fn launching_the_selected_account_keeps_its_shop() {
     app.state.push_account(account.clone());
     app.state.select_account(account.id);
     app.store_summary = Some(empty_store_summary());
-    app.launch_preflight_account = Some(account.id);
+    app.launch.launch_preflight_account = Some(account.id);
 
     let _ = app.update(Message::LaunchPreflightChecked(
         crate::accounts::details::AccountActivityCheck {
@@ -191,7 +191,7 @@ fn launching_the_selected_account_keeps_its_shop() {
         false,
     ));
 
-    assert_eq!(app.launching_account, Some(account.id));
+    assert_eq!(app.launch.launching_account, Some(account.id));
     assert!(app.store_summary.is_some());
 }
 
@@ -208,7 +208,7 @@ fn launching_another_account_reloads_the_open_tab_for_it() {
     app.client_version_input = "release-1".to_string();
     app.active_tab = crate::Tab::Shop;
     app.store_summary = Some(empty_store_summary());
-    app.launch_preflight_account = Some(alt.id);
+    app.launch.launch_preflight_account = Some(alt.id);
 
     let _ = app.update(Message::LaunchPreflightChecked(
         crate::accounts::details::AccountActivityCheck {
@@ -223,7 +223,7 @@ fn launching_another_account_reloads_the_open_tab_for_it() {
         app.store_request
             .is_some_and(|request| request.account_id == alt.id)
     );
-    assert_eq!(app.launching_account, Some(alt.id));
+    assert_eq!(app.launch.launching_account, Some(alt.id));
     // The Launch button says it's launching, so no toast repeats it.
     assert!(app.status.text.is_empty(), "{}", app.status.text);
 }

@@ -2,6 +2,7 @@ mod accounts;
 mod aim_trainer;
 mod app;
 mod app_data;
+mod launch;
 mod live_match;
 mod loadout;
 mod login;
@@ -35,6 +36,7 @@ use accounts::details::{
     AccountActivityCheck, AccountAvailability, AccountAvailabilityRefresh, AccountRanksResult,
     RefreshedApiContext, RefreshedProfileIdentity,
 };
+use launch::LaunchUi;
 use live_match::data::{LiveMatch, LiveMatchError, LiveMatchResult};
 use loadout::data::{LoadoutResult, LoadoutSummary};
 use login::{LoginMessage, LoginUi};
@@ -151,7 +153,7 @@ fn app_subscription(app: &PrimeApp) -> Subscription<Message> {
     }
 
     // Once Riot Client shows, the button stops waiting for it.
-    if app.launching_account.is_some() && !app.launch_client_open {
+    if app.launch.launching_account.is_some() && !app.launch.launch_client_open {
         subscriptions.push(
             iced::time::every(LAUNCH_PROGRESS_CHECK_INTERVAL).map(|_| Message::LaunchProgressTick),
         );
@@ -176,7 +178,7 @@ fn app_subscription(app: &PrimeApp) -> Subscription<Message> {
     }
 
     // A running proxy is dropped once Riot Client closes. While minimized that can wait.
-    if app.chat_proxy.is_some() && !app.window_minimized {
+    if app.launch.chat_proxy.is_some() && !app.window_minimized {
         subscriptions
             .push(iced::time::every(RIOT_CLIENT_CHECK_INTERVAL).map(|_| Message::RiotClientTick));
     }
@@ -215,8 +217,8 @@ fn loading_indicator_active(app: &PrimeApp) -> bool {
     !app.profile_identity_refreshing.is_empty()
         || app.active_tab == Tab::LiveMatch && hidden_names_loading(app)
         || app.login.launcher_capture_in_progress
-        || app.launch_preflight_account.is_some()
-        || app.launching_account.is_some()
+        || app.launch.launch_preflight_account.is_some()
+        || app.launch.launching_account.is_some()
         || app.settings_saving_account.is_some()
         || app.settings_applying_account.is_some()
         || app.settings_check.is_some()
@@ -318,7 +320,7 @@ impl Status {
 fn status_spinner_active(app: &PrimeApp) -> bool {
     app.status.kind == StatusKind::Progress
         || app.status.kind != StatusKind::Error
-            && (app.launching_account.is_some() || app.login.launcher_capture_in_progress)
+            && (app.launch.launching_account.is_some() || app.login.launcher_capture_in_progress)
 }
 
 /// Errors stay on screen, and progress stays until its result replaces it; other updates show
@@ -335,7 +337,7 @@ fn status_bar_visible(app: &PrimeApp) -> bool {
     }
     status_visible_at(&app.status, app.status_changed_at, app.now)
         || (!app.status.text.trim().is_empty()
-            && (app.launching_account.is_some() || app.login.launcher_capture_in_progress))
+            && (app.launch.launching_account.is_some() || app.login.launcher_capture_in_progress))
 }
 
 fn status_visible_at(
@@ -412,7 +414,6 @@ struct PrimeApp {
     riot_client_path_input: String,
     status: Status,
     account_switcher_open: bool,
-    status_menu_open: bool,
     open_account_menu: Option<AccountId>,
     confirm_delete_account: Option<AccountId>,
     store_summary: Option<StoreSummary>,
@@ -466,16 +467,8 @@ struct PrimeApp {
     settings_check: Option<PendingSettingsCheck>,
     confirm_settings_change: Option<PendingSettingsChange>,
     confirm_delete_settings_profile: Option<String>,
-    launch_preflight_account: Option<AccountId>,
-    unavailable_launch_warning: Option<UnavailableLaunchWarning>,
-    launching_account: Option<AccountId>,
-    launch_progress_checking: bool,
-    /// Riot Client's window is up and the launch waits for VALORANT's.
-    launch_client_open: bool,
-    /// The chat proxy the last launch went through. Dropping it stops the proxy.
-    chat_proxy: Option<ChatProxy>,
-    riot_client_checking: bool,
-    status_launch_failure: Option<StatusLaunchFailure>,
+    /// Launching, the chat proxy it starts and the status menu.
+    launch: LaunchUi,
     /// A quit waiting on the user, because it would drop Riot Client's chat.
     confirm_quit: Option<QuitAction>,
     window_minimized: bool,

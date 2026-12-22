@@ -27,8 +27,8 @@ use crate::widgets::{
 };
 use crate::{
     Dialog, ImageViewerImage, LoadoutTab, MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange,
-    PresetNamePrompt, PresetNameTarget, PrimeApp, QuitAction, SettingsChange, StatusLaunchFailure,
-    StatusKind, Tab, UnavailableLaunchWarning, appear_progress, status_bar_visible,
+    PresetNamePrompt, PresetNameTarget, PrimeApp, QuitAction, SettingsChange, StatusKind,
+    StatusLaunchFailure, Tab, UnavailableLaunchWarning, appear_progress, status_bar_visible,
     status_spinner_active,
 };
 
@@ -109,12 +109,12 @@ impl PrimeApp {
                 Dialog::PresetName => {
                     preset_name_prompt_overlay(self, self.preset_name_prompt.as_ref()?)
                 }
-                Dialog::UnavailableLaunch => {
-                    unavailable_launch_prompt_overlay(self.unavailable_launch_warning.as_ref()?)
-                }
+                Dialog::UnavailableLaunch => unavailable_launch_prompt_overlay(
+                    self.launch.unavailable_launch_warning.as_ref()?,
+                ),
                 Dialog::Quit => quit_prompt_overlay(self.confirm_quit?),
                 Dialog::StatusLaunchFailed => {
-                    status_launch_failed_prompt_overlay(self.status_launch_failure.as_ref()?)
+                    status_launch_failed_prompt_overlay(self.launch.status_launch_failure.as_ref()?)
                 }
                 Dialog::AppUpdate => app_update_prompt_overlay(
                     self.app_update_status.prompt_update()?,
@@ -352,7 +352,7 @@ impl PrimeApp {
             return None;
         }
         let status = self.state.presence_status;
-        let is_open = self.status_menu_open;
+        let is_open = self.launch.status_menu_open;
 
         let control = button(
             row![
@@ -404,7 +404,7 @@ impl PrimeApp {
             )
             .push(
                 container(
-                    text(if self.chat_proxy.is_some() {
+                    text(if self.launch.chat_proxy.is_some() {
                         "Applies right away. Your next launch starts the same way."
                     } else {
                         "Your next launch starts this way."

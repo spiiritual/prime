@@ -3,7 +3,7 @@ use super::*;
 fn app_with_chat_through_prime(dir: &Path) -> PrimeApp {
     let mut app = test_app(dir);
     app.state.minimize_on_close = false;
-    app.chat_proxy = Some(ChatProxy::detached(PresenceStatus::Online, true));
+    app.launch.chat_proxy = Some(ChatProxy::detached(PresenceStatus::Online, true));
     app
 }
 
@@ -26,7 +26,7 @@ fn closing_asks_before_dropping_riot_client_chat() {
 fn closing_quits_at_once_when_chat_doesnt_go_through_prime() {
     let dir = tempdir().expect("temp dir");
     let mut app = app_with_chat_through_prime(dir.path());
-    app.chat_proxy = Some(ChatProxy::detached(PresenceStatus::Online, false));
+    app.launch.chat_proxy = Some(ChatProxy::detached(PresenceStatus::Online, false));
 
     let task = app.update(Message::CloseRequested(iced::window::Id::unique()));
 
@@ -79,7 +79,7 @@ fn an_update_does_not_download_while_a_launch_runs() {
     let mut app = test_app(dir.path());
     app.app_update_status =
         crate::AppUpdateStatus::Available(platform::updater::sample_update("9.9.9"));
-    app.launching_account = Some(AccountId::new());
+    app.launch.launching_account = Some(AccountId::new());
 
     let task = app.update(Message::DownloadAppUpdate);
 
@@ -172,7 +172,7 @@ fn a_launch_does_not_start_while_an_update_downloads() {
     let task = app.update(Message::LaunchAccount(account.id));
 
     assert_eq!(task.units(), 0);
-    assert_eq!(app.launch_preflight_account, None);
+    assert_eq!(app.launch.launch_preflight_account, None);
     assert!(app.status.text.contains("update"), "{}", app.status.text);
 }
 
@@ -238,7 +238,7 @@ fn a_manual_client_version_refresh_replaces_the_field() {
 fn a_finished_load_leaves_launch_progress_on_screen() {
     let dir = tempdir().expect("temp dir");
     let (mut app, account) = accounts_tab_app(dir.path());
-    app.launching_account = Some(account.id);
+    app.launch.launching_account = Some(account.id);
     app.status = Status::progress("Launching Main");
 
     let _ = app.update(Message::ClientVersionLoaded {

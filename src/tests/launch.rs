@@ -174,7 +174,7 @@ fn login_capture_is_refused_while_an_account_is_launching() {
     let mut app = test_app(dir.path());
     let account = AccountProfile::new("Main", Shard::Na).expect("account");
     app.state.push_account(account.clone());
-    app.launching_account = Some(account.id);
+    app.launch.launching_account = Some(account.id);
 
     for message in [
         Message::Login(LoginMessage::AddAccount),
@@ -202,8 +202,8 @@ fn launch_is_refused_while_a_login_capture_runs() {
 
     let _ = app.update(Message::LaunchAccount(account.id));
 
-    assert_eq!(app.launching_account, None);
-    assert_eq!(app.launch_preflight_account, None);
+    assert_eq!(app.launch.launching_account, None);
+    assert_eq!(app.launch.launch_preflight_account, None);
     assert!(
         app.status.text.contains("login capture"),
         "{}",
@@ -226,7 +226,7 @@ fn launch_without_a_captured_login_is_refused_before_switching() {
     let task = app.update(Message::LaunchAccount(uncaptured.id));
 
     assert_eq!(task.units(), 0);
-    assert_eq!(app.launch_preflight_account, None);
+    assert_eq!(app.launch.launch_preflight_account, None);
     assert_eq!(app.state.selected_account, Some(selected.id));
     assert!(app.store_summary.is_some());
     assert!(
@@ -297,7 +297,7 @@ fn a_finished_launch_check_leaves_a_dialog_opened_meanwhile() {
     let mut app = test_app(dir.path());
     let account = AccountProfile::new("Main", Shard::Na).expect("account");
     app.state.push_account(account.clone());
-    app.launch_preflight_account = Some(account.id);
+    app.launch.launch_preflight_account = Some(account.id);
     let _ = app.update(Message::Login(LoginMessage::OpenImportAccount));
     let _ = app.update(Message::Login(LoginMessage::ImportAccountInputChanged(
         "export".to_string(),
@@ -311,7 +311,7 @@ fn a_finished_launch_check_leaves_a_dialog_opened_meanwhile() {
         false,
     ));
 
-    assert_eq!(app.launching_account, Some(account.id));
+    assert_eq!(app.launch.launching_account, Some(account.id));
     assert!(app.login.show_import_account_prompt);
     assert_eq!(app.login.import_account_input, "export");
 }
@@ -340,7 +340,7 @@ fn launch_warns_before_closing_a_running_game() {
     let mut app = test_app(dir.path());
     let account = AccountProfile::new("Main", Shard::Na).expect("account");
     app.state.push_account(account.clone());
-    app.launch_preflight_account = Some(account.id);
+    app.launch.launch_preflight_account = Some(account.id);
 
     let _ = app.update(Message::LaunchPreflightChecked(
         crate::accounts::details::AccountActivityCheck {
@@ -350,13 +350,17 @@ fn launch_warns_before_closing_a_running_game() {
         true,
     ));
 
-    let warning = app.unavailable_launch_warning.as_ref().expect("warning");
+    let warning = app
+        .launch
+        .unavailable_launch_warning
+        .as_ref()
+        .expect("warning");
     assert!(
         warning.reason.contains("already running"),
         "{}",
         warning.reason
     );
-    assert_eq!(app.launching_account, None);
+    assert_eq!(app.launch.launching_account, None);
 }
 
 #[test]
@@ -365,7 +369,7 @@ fn a_dialog_opening_closes_the_popovers() {
     let mut app = test_app(dir.path());
     let account = AccountProfile::new("Main", Shard::Na).expect("account");
     app.state.push_account(account.clone());
-    app.launch_preflight_account = Some(account.id);
+    app.launch.launch_preflight_account = Some(account.id);
     app.account_switcher_open = true;
     app.open_account_menu = Some(account.id);
 
@@ -377,7 +381,7 @@ fn a_dialog_opening_closes_the_popovers() {
         true,
     ));
 
-    assert!(app.unavailable_launch_warning.is_some());
+    assert!(app.launch.unavailable_launch_warning.is_some());
     assert!(!app.account_switcher_open);
     assert_eq!(app.open_account_menu, None);
 }
@@ -411,7 +415,7 @@ fn launch_starts_when_no_game_is_running() {
         }
     };
     app.state.push_account(account.clone());
-    app.launch_preflight_account = Some(account.id);
+    app.launch.launch_preflight_account = Some(account.id);
 
     let _ = app.update(Message::LaunchPreflightChecked(
         crate::accounts::details::AccountActivityCheck {
@@ -421,8 +425,8 @@ fn launch_starts_when_no_game_is_running() {
         false,
     ));
 
-    assert!(app.unavailable_launch_warning.is_none());
-    assert_eq!(app.launching_account, Some(account.id));
+    assert!(app.launch.unavailable_launch_warning.is_none());
+    assert_eq!(app.launch.launching_account, Some(account.id));
 }
 
 #[test]
