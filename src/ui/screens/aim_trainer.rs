@@ -1,6 +1,7 @@
 //! The Aim Trainer tab: score, accuracy, best and health over a fixed-size arena, with the setup
 //! and results as modals inside it.
 
+use aim::game::{self, AimRun, Difficulty, Game, SensitivityMode, ViewMode};
 use iced::widget::{canvas, checkbox, column, container, row, space, stack};
 use iced::{
     Border, Color, Element, Length, Point, Rectangle, Renderer, Shadow, Size, Theme, Vector,
@@ -8,7 +9,6 @@ use iced::{
 };
 use time::{OffsetDateTime, UtcOffset};
 
-use crate::aim_trainer::{self, AimRun, Difficulty, Game, SensitivityMode, ViewMode};
 use crate::ui::aim::{AimMessage, AimPhase, AimTrainerTab};
 use crate::ui::components::{mono, segmented};
 use crate::ui::theme::{self, Icon, text};
@@ -364,7 +364,7 @@ fn choice<T: Copy + PartialEq + 'static, const N: usize>(
 /// The sensitivity and DPI, with what they come to.
 fn sensitivity_fields(tab: &AimTrainerTab, paused: bool) -> Element<'_, Message> {
     let sensitivity = tab.sensitivity();
-    let dpi = aim_trainer::parse_dpi(&tab.dpi_input);
+    let dpi = game::parse_dpi(&tab.dpi_input);
 
     let mut sensitivity_input =
         theme::text_input("e.g. 0.35", &tab.sensitivity_input).font(theme::MONO_FONT);
@@ -378,7 +378,7 @@ fn sensitivity_fields(tab: &AimTrainerTab, paused: bool) -> Element<'_, Message>
     let (edpi, cm) = match (sensitivity, dpi) {
         (Some(sensitivity), Some(dpi)) => (
             format!("{}", (sensitivity * f64::from(dpi)).round()),
-            format!("{:.1} cm", aim_trainer::cm_per_360(sensitivity, dpi)),
+            format!("{:.1} cm", game::cm_per_360(sensitivity, dpi)),
         ),
         _ => ("—".to_string(), "—".to_string()),
     };
@@ -396,7 +396,7 @@ fn sensitivity_fields(tab: &AimTrainerTab, paused: bool) -> Element<'_, Message>
         row![
             tile("eDPI", edpi),
             tile("cm / 360°", cm),
-            tile("FOV", format!("{}°", aim_trainer::HORIZONTAL_FOV_DEGREES)),
+            tile("FOV", format!("{}°", game::HORIZONTAL_FOV_DEGREES)),
         ]
         .spacing(8),
     ]
@@ -452,7 +452,7 @@ fn results_card<'a>(
     let note = match (run.sensitivity, run.dpi) {
         (Some(sensitivity), Some(dpi)) => format!(
             "At {sensitivity} sens · {dpi} DPI ({:.1} cm/360°)",
-            aim_trainer::cm_per_360(sensitivity, dpi)
+            game::cm_per_360(sensitivity, dpi)
         ),
         _ => "With the Windows cursor".to_string(),
     };

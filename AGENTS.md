@@ -52,7 +52,7 @@ rewards (the current one first; others' art loads when opened), and the next wea
 
 Aim Trainer tab: red dots that grow until they burst (health 100, a burst costs 15, a
 miss 5). The setup modal picks two things. Sensitivity: "VALORANT" turns `0.07° × sens` per raw
-mouse count, read with Windows Raw Input (`src/raw_mouse.rs`) because iced drops winit's raw device
+mouse count, read with Windows Raw Input (`crates/aim/src/raw_mouse.rs`) because iced drops winit's raw device
 events, so Windows pointer speed and acceleration don't matter; "Windows" moves as the desktop
 cursor does. View: "3D" keeps the crosshair in the arena's centre and turns the view, as in game
 (a crosshair moving over a still view felt wrong at VALORANT's sensitivity); "2D" keeps the view
@@ -167,20 +167,20 @@ Off by default, so release builds leave it out.
 ## Code layout
 
 The workspace is being split into crates (`docs/superpowers/specs/2026-12-22-crates-design.md`). The
-root package `prime` is the app, and the others live in `crates/`. Only `platform` and `riot` exist
-so far; the rest of the code is still in `prime`'s `src/`.
+root package `prime` is the app, and the others live in `crates/`. Only `platform`, `riot` and `aim`
+exist so far; the rest of the code is still in `prime`'s `src/`.
 
 | Crate | Holds | May use | Exists |
 |---|---|---|---|
 | `platform` | Windows and file helpers, logs, updates, image cache | none of ours | yes |
 | `riot` | Riot's servers, Riot Client on this PC, chat proxy | `platform` | yes |
-| `aim` | the aim trainer game and raw mouse input | `platform` | not yet |
+| `aim` | the aim trainer game and raw mouse input | `platform` | yes |
 | `login` | everything about logins, no UI | `riot`, `platform` | not yet |
 | `accounts` | account profiles, `accounts.json`, export and import, settings presets | `login`, `riot`, `aim`, `platform` | not yet |
 | `prime` | the app | all of them | yes |
 
-`login`, `riot` and `accounts` never depend on `iced`, so neither does `platform`. The version and
-dependency versions are set once, in the root `Cargo.toml` (`[workspace.package]` and
+`login`, `riot` and `accounts` never depend on `iced`, so neither do `platform` and `aim`. The
+version and dependency versions are set once, in the root `Cargo.toml` (`[workspace.package]` and
 `[workspace.dependencies]`); crates inherit them, set `publish = false` and list only the
 dependencies and `windows-sys` features they use. Helpers that only another crate's tests need are
 behind a `test-support` feature, enabled only in `[dev-dependencies]`.
@@ -188,7 +188,7 @@ behind a `test-support` feature, enabled only in `[dev-dependencies]`.
 `crates/platform/src/`: `files.rs` (synced writes and atomic replace), `http_error.rs` (request
 errors with URL secrets redacted), `image_cache.rs`, `logging.rs`, `log_export.rs`, `updater.rs`,
 `file_dialog.rs`, `secret_clipboard.rs`, `single_instance.rs`, `real_pc.rs` (the switch only `main`
-turns on; until then `raw_mouse.rs`'s cursor and window calls and every request to the Riot
+turns on; until then `aim`'s raw mouse cursor and window calls and every request to the Riot
 Client's local API do nothing), `unknown_fields.rs` (`UnknownFields`) and `lib.rs`
 (`non_empty_string`).
 
@@ -197,6 +197,10 @@ content API (`content.rs`), JWT claims (`auth.rs`), regions and shards (`region.
 Client's API (`local_client.rs`), `launch.rs` (Riot Client processes and windows, and starting the
 chat proxy) and the chat proxy for the invisible status (`chat_proxy/`). Its test certificates are
 in `crates/riot/tests/fixtures/`.
+
+`crates/aim/src/`: the Aim Trainer's game and saved settings (`game.rs`), and raw mouse input and the
+cursor clip (`raw_mouse.rs`). It uses no iced; `src/ui/aim.rs` converts its types and runs the
+reader as a subscription.
 
 Within `prime`, dependencies run one way: `src/login` → `src/ui/data` → `src/ui/app.rs` → views,
 all of them on top of the `riot` crate. `login` uses no iced, account profiles, storage or UI.
@@ -214,8 +218,8 @@ all of them on top of the `riot` crate. `login` uses no iced, account profiles, 
   the subscription.
 - Views: `src/ui/screens/*` (one per tab), `src/ui/shell.rs` (header, status bar, dialogs) and
   `src/ui/components.rs` (shared widgets).
-- Outside the UI: `account.rs`, `account_loading.rs`, `storage.rs`, `account_transfer.rs`,
-  `game_settings.rs`, `aim_trainer.rs` and `raw_mouse.rs`.
+- Outside the UI: `account.rs`, `account_loading.rs`, `storage.rs`, `account_transfer.rs`
+  and `game_settings.rs`.
 
 Local data: `%APPDATA%\spiiritual\prime\config\` holds `accounts.json`, `launcher-backups\` and
 `settings-profiles\`. Downloaded images go in `%LOCALAPPDATA%\spiiritual\prime\cache\images\`.

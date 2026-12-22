@@ -47,6 +47,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aim"
+version = "0.3.4"
+dependencies = [
+ "log",
+ "platform",
+ "serde",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "android-activity"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3127,6 +3137,7 @@ checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 name = "prime"
 version = "0.3.4"
 dependencies = [
+ "aim",
  "base64 0.23.1",
  "flate2",
  "iced",

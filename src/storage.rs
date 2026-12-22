@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::account::AccountProfile;
-use crate::aim_trainer::AimTrainerState;
 use crate::login::AccountId;
+use aim::game::AimTrainerState;
 
 const STORAGE_VERSION: u32 = 1;
 

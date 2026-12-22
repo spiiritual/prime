@@ -1,16 +1,15 @@
 //! The Aim Trainer tab's state and how `PrimeApp` handles its messages. The game is
-//! `crate::aim_trainer`; raw mouse input and the cursor clip are `crate::raw_mouse`.
+//! `aim::game`; raw mouse input and the cursor clip are `aim::raw_mouse`.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use aim::game::{self, AimRun, AimTrainerState, Difficulty, Game, SensitivityMode, View, ViewMode};
+use aim::raw_mouse;
+use iced::futures::{SinkExt, Stream};
 use iced::{Point, Rectangle, Subscription, Task, window};
 
 use super::Status;
 use super::{Message, PrimeApp, Tab};
-use crate::aim_trainer::{
-    self, AimRun, AimTrainerState, Difficulty, Game, SensitivityMode, View, ViewMode,
-};
-use crate::raw_mouse;
 
 #[derive(Clone, Debug)]
 pub(super) enum AimMessage {
@@ -85,14 +84,12 @@ impl AimPhase {
 
 impl AimTrainerTab {
     pub(super) fn sensitivity(&self) -> Option<f64> {
-        aim_trainer::parse_sensitivity(&self.sensitivity_input)
+        game::parse_sensitivity(&self.sensitivity_input)
     }
 
     pub(super) fn view(&self) -> Option<View> {
         let arena = self.arena?.size();
-        let monitor = self
-            .monitor_width
-            .unwrap_or(aim_trainer::FALLBACK_MONITOR_WIDTH);
+        let monitor = self.monitor_width.unwrap_or(game::FALLBACK_MONITOR_WIDTH);
         View::new(monitor, arena.width, arena.height)
     }
 
@@ -110,7 +107,7 @@ impl PrimeApp {
                 if self.aim.phase.is_running() {
                     return Task::none();
                 }
-                let value = aim_trainer::parse_sensitivity(&input);
+                let value = game::parse_sensitivity(&input);
                 self.aim.sensitivity_input = input;
                 match value {
                     Some(value) if self.state.aim_trainer.sensitivity != Some(value) => {
@@ -125,8 +122,8 @@ impl PrimeApp {
                     return Task::none();
                 }
                 // The default isn't written.
-                let dpi = aim_trainer::parse_dpi(&input)
-                    .map(|dpi| (dpi != aim_trainer::DEFAULT_DPI).then_some(dpi));
+                let dpi =
+                    game::parse_dpi(&input).map(|dpi| (dpi != game::DEFAULT_DPI).then_some(dpi));
                 self.aim.dpi_input = input;
                 match dpi {
                     Some(dpi) if self.state.aim_trainer.dpi != dpi => {
@@ -295,9 +292,9 @@ impl PrimeApp {
         }
         // Read here, on the window's thread, while Prime is active.
         let placement = raw_mouse::window_and_monitor();
-        self.aim.windowed_at = placement.map(|(at, _)| at);
+        self.aim.windowed_at = placement.map(|(at, _)| Point::new(at.x, at.y));
         Task::batch([
-            enter_fullscreen(placement.map(|(_, monitor)| monitor)),
+            enter_fullscreen(placement.map(|(_, monitor)| rectangle(monitor))),
             measure_monitor(),
         ])
     }
@@ -371,8 +368,7 @@ pub(super) fn subscription(app: &PrimeApp) -> Option<Subscription<Message>> {
     }
     (app.active_tab == Tab::AimTrainer).then(|| {
         Subscription::batch([
-            Subscription::run(raw_mouse::reader)
-                .map(|_| Message::Aim(AimMessage::RawInputUnavailable)),
+            Subscription::run(reader).map(|_| Message::Aim(AimMessage::RawInputUnavailable)),
             // Input is taken once a frame: a message for each count would rebuild the UI each time.
             window::frames().map(|now| {
                 Message::Aim(AimMessage::Frame {
@@ -382,6 +378,19 @@ pub(super) fn subscription(app: &PrimeApp) -> Option<Subscription<Message>> {
             }),
             iced::event::listen_with(focus_event),
         ])
+    })
+}
+
+/// Reads raw mouse input for `take_input` and keeps the cursor held while subscribed. Yields
+/// only if the reader couldn't start. Ending the subscription closes the reader's window, which
+/// gives the raw mouse input back.
+fn reader() -> impl Stream<Item = raw_mouse::Unavailable> {
+    iced::stream::channel(1, async |mut output| {
+        let Some(_reader) = raw_mouse::Reader::start() else {
+            let _ = output.send(raw_mouse::Unavailable).await;
+            return;
+        };
+        std::future::pending::<()>().await;
     })
 }
 
@@ -402,12 +411,30 @@ fn focus_event(
 fn grab_cursor(game: &mut Game, arena: Rectangle) {
     match (game.sensitivity_mode(), game.mode()) {
         (SensitivityMode::Valorant, _) => raw_mouse::hold_cursor(),
-        (SensitivityMode::Windows, ViewMode::TwoD) => raw_mouse::confine_cursor(arena),
+        (SensitivityMode::Windows, ViewMode::TwoD) => raw_mouse::confine_cursor(area(arena)),
         (SensitivityMode::Windows, ViewMode::ThreeD) => {
-            if let Some(scale) = raw_mouse::recentre_cursor(arena) {
+            if let Some(scale) = raw_mouse::recentre_cursor(area(arena)) {
                 game.set_pixel_scale(scale);
             }
         }
+    }
+}
+
+fn area(rectangle: Rectangle) -> raw_mouse::Area {
+    raw_mouse::Area {
+        x: rectangle.x,
+        y: rectangle.y,
+        width: rectangle.width,
+        height: rectangle.height,
+    }
+}
+
+fn rectangle(area: raw_mouse::Area) -> Rectangle {
+    Rectangle {
+        x: area.x,
+        y: area.y,
+        width: area.width,
+        height: area.height,
     }
 }
 

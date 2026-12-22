@@ -190,7 +190,7 @@ fn aim_trainer_state_is_only_saved_once_set() {
 
     state.aim_trainer.sensitivity = Some(0.34);
     state.aim_trainer.dpi = Some(1600);
-    state.aim_trainer.best = Some(crate::aim_trainer::AimRun {
+    state.aim_trainer.best = Some(aim::game::AimRun {
         score: 64,
         misses: 6,
         bursts: 4,

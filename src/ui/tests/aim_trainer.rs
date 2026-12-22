@@ -15,13 +15,13 @@ fn aim_app(dir: &Path) -> PrimeApp {
     ))));
     let _ = app.update(aim(AimMessage::SensitivityChanged("0.34".into())));
     // Hard's pace, which the timings below were written for.
-    app.state.aim_trainer.difficulty = crate::aim_trainer::Difficulty::Hard;
+    app.state.aim_trainer.difficulty = aim::game::Difficulty::Hard;
     app
 }
 
 #[test]
 fn stable_runs_use_the_saved_aim_modes() {
-    use crate::aim_trainer::SensitivityMode;
+    use aim::game::SensitivityMode;
 
     let dir = tempdir().expect("temp dir");
     let mut app = aim_app(dir.path());
@@ -59,7 +59,7 @@ fn aim_frames(app: &mut PrimeApp, ms: u64) {
 fn aim_click(app: &mut PrimeApp, moved: (i32, i32)) {
     let _ = app.update(aim(AimMessage::Frame {
         now: app.aim.last_frame.unwrap_or_else(iced::time::Instant::now),
-        input: crate::raw_mouse::Input {
+        input: aim::raw_mouse::Input {
             clicks: vec![moved],
             moved: (0, 0),
         },
@@ -111,8 +111,7 @@ fn aim_sensitivity_is_saved_only_when_valid() {
         );
         assert_eq!(app.state.aim_trainer.sensitivity, Some(0.35));
         assert!(
-            !app.aim
-                .can_start(crate::aim_trainer::SensitivityMode::Valorant),
+            !app.aim.can_start(aim::game::SensitivityMode::Valorant),
             "{bad} can't start a run"
         );
         let _ = app.update(aim(AimMessage::Start));
@@ -168,7 +167,7 @@ fn aim_run_starts_once_and_esc_ends_it_with_results() {
 
 #[test]
 fn aim_with_the_windows_cursor_in_2d_needs_no_sensitivity_and_shoots_where_clicked() {
-    use crate::aim_trainer::{SensitivityMode, ViewMode};
+    use aim::game::{SensitivityMode, ViewMode};
 
     let dir = tempdir().expect("temp dir");
     let mut app = aim_app(dir.path());
@@ -211,7 +210,7 @@ fn aim_with_the_windows_cursor_in_2d_needs_no_sensitivity_and_shoots_where_click
 
 #[test]
 fn aim_with_the_windows_cursor_in_3d_turns_the_view_and_shoots_the_centre() {
-    use crate::aim_trainer::SensitivityMode;
+    use aim::game::SensitivityMode;
 
     let dir = tempdir().expect("temp dir");
     let mut app = aim_app(dir.path());
@@ -264,7 +263,7 @@ fn aim_fullscreen_lasts_only_while_a_run_plays() {
 fn aim_best_run_is_replaced_only_by_a_higher_score() {
     let dir = tempdir().expect("temp dir");
     let mut app = aim_app(dir.path());
-    let best = |score| crate::aim_trainer::AimRun {
+    let best = |score| aim::game::AimRun {
         score,
         misses: 0,
         bursts: 0,
@@ -313,7 +312,7 @@ fn aim_best_run_is_replaced_only_by_a_higher_score() {
 
     // Each difficulty keeps its own best.
     let _ = app.update(aim(AimMessage::DifficultyChanged(
-        crate::aim_trainer::Difficulty::Easy,
+        aim::game::Difficulty::Easy,
     )));
     let _ = app.update(aim(AimMessage::Start));
     aim_frames(&mut app, 0);
@@ -402,8 +401,7 @@ fn aim_arena_of_zero_size_is_ignored() {
     let _ = app.update(aim(AimMessage::SensitivityChanged("0.34".into())));
     let _ = app.update(aim(AimMessage::ArenaResized(iced::Rectangle::default())));
     assert!(
-        !app.aim
-            .can_start(crate::aim_trainer::SensitivityMode::Valorant),
+        !app.aim.can_start(aim::game::SensitivityMode::Valorant),
         "no arena to play in yet"
     );
 

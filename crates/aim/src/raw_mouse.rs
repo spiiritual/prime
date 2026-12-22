@@ -15,8 +15,6 @@
 use std::ptr::{null, null_mut};
 use std::sync::Mutex;
 
-use iced::futures::{SinkExt, Stream};
-use iced::{Point, Rectangle};
 use platform::real_pc;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
@@ -87,17 +85,20 @@ impl Input {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unavailable;
 
-/// Reads raw mouse input for `take_input` and keeps the cursor held while subscribed. Yields
-/// only if the reader couldn't start. Ending the subscription closes the reader's window, which
-/// gives the raw mouse input back.
-pub fn reader() -> impl Stream<Item = Unavailable> {
-    iced::stream::channel(1, async |mut output| {
-        let Some(_reader) = Reader::start() else {
-            let _ = output.send(Unavailable).await;
-            return;
-        };
-        std::future::pending::<()>().await;
-    })
+/// A point, in logical pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Position {
+    pub x: f32,
+    pub y: f32,
+}
+
+/// A rectangle, in logical pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Area {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
 }
 
 /// The input read since the last take.
@@ -129,7 +130,7 @@ pub fn hold_cursor() {
 
 /// Keeps the cursor inside `area` of Prime's window, in iced's logical pixels, so it can't click
 /// beside the arena. Called from `update`, on the window's thread, while Prime is active.
-pub fn confine_cursor(area: Rectangle) {
+pub fn confine_cursor(area: Area) {
     // Tests must never clip the real cursor.
     if !real_pc::allowed() {
         return;
@@ -145,7 +146,7 @@ pub fn confine_cursor(area: Rectangle) {
 
 /// Confines the cursor to `area`, starting at its centre, and reads how far it moves as counts. Returns the window's physical pixels per logical one, or `None` if the
 /// window couldn't be found. Called like `confine_cursor`.
-pub fn recentre_cursor(area: Rectangle) -> Option<f64> {
+pub fn recentre_cursor(area: Area) -> Option<f64> {
     // Tests must never move the real cursor.
     if !real_pc::allowed() {
         return None;
@@ -165,7 +166,7 @@ pub fn recentre_cursor(area: Rectangle) -> Option<f64> {
 
 /// `area` of the active window, in iced's logical pixels, on screen and rounded inwards so the
 /// cursor never sits on its border, with the window's scale.
-fn on_screen(area: Rectangle) -> Option<(RECT, f32)> {
+fn on_screen(area: Area) -> Option<(RECT, f32)> {
     // SAFETY: the calls only read the window and write the local values passed to them.
     unsafe {
         let window = GetActiveWindow();
@@ -191,7 +192,7 @@ fn on_screen(area: Rectangle) -> Option<(RECT, f32)> {
 }
 
 /// The active window's top-left corner and its monitor's bounds, in the window's logical pixels.
-pub fn window_and_monitor() -> Option<(Point, Rectangle)> {
+pub fn window_and_monitor() -> Option<(Position, Area)> {
     // Tests have no window to move.
     if !real_pc::allowed() {
         return None;
@@ -218,8 +219,11 @@ pub fn window_and_monitor() -> Option<(Point, Rectangle)> {
         let scale = dpi as f32 / 96.0;
         let bounds = info.rcMonitor;
         Some((
-            Point::new(frame.left as f32 / scale, frame.top as f32 / scale),
-            Rectangle {
+            Position {
+                x: frame.left as f32 / scale,
+                y: frame.top as f32 / scale,
+            },
+            Area {
                 x: bounds.left as f32 / scale,
                 y: bounds.top as f32 / scale,
                 width: (bounds.right - bounds.left) as f32 / scale,
@@ -303,13 +307,15 @@ pub fn release_cursor() {
     drop(held);
 }
 
-/// The reader thread's window, kept as an address because `HWND` isn't `Send`.
-struct Reader {
+/// The reader thread's window, kept as an address because `HWND` isn't `Send`. Dropping it
+/// closes the window, which gives the raw mouse input back.
+pub struct Reader {
     window: usize,
 }
 
 impl Reader {
-    fn start() -> Option<Self> {
+    /// Starts reading raw mouse input for `take_input`, or returns `None` if it couldn't.
+    pub fn start() -> Option<Self> {
         // Input left from before would jump the crosshair.
         take_input();
         let (ready, started) = std::sync::mpsc::channel();
@@ -504,7 +510,12 @@ mod tests {
     #[test]
     fn the_cursor_is_left_alone_until_main_allows_it() {
         assert_eq!(
-            recentre_cursor(Rectangle::with_size(iced::Size::new(100.0, 100.0))),
+            recentre_cursor(Area {
+                x: 0.0,
+                y: 0.0,
+                width: 100.0,
+                height: 100.0,
+            }),
             None
         );
         assert_eq!(window_and_monitor(), None);
