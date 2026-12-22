@@ -1,6 +1,7 @@
 //! Adding, re-capturing, importing and exporting accounts.
 
 pub(crate) mod capture;
+pub(crate) mod transfer;
 
 use iced::Task;
 
@@ -10,8 +11,9 @@ use ::login::files::CapturedLauncherSession;
 use ::login::switch::PreviousAccountSync;
 use ::login::{AccountId, LauncherSessionBackup};
 
-use crate::{AccountExportOutput, Message, PrimeApp};
+use crate::{Message, PrimeApp};
 use capture::{LauncherCaptureKind, LoginCapture, LoginCaptureTarget};
+use transfer::AccountExportOutput;
 
 /// What the add, re-capture, import and export dialogs hold.
 #[derive(Clone, Debug, Default)]

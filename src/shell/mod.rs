@@ -17,15 +17,16 @@ use crate::accounts::details::{AccountAvailability, Busy};
 use crate::live_match::data::{MatchPhase, indicator_detail};
 use crate::login::LoginMessage;
 use crate::login::capture::{LoginCapture, LoginCaptureTarget};
+use crate::login::transfer::AccountExportOutput;
 use crate::widgets::theme::{self, button, text};
 use crate::widgets::{
     account_avatar, anchored_popover, anchored_popover_above, balances_unavailable,
     currency_balance_display, spinner, wallet_skeleton,
 };
 use crate::{
-    AccountExportOutput, CapturedAccountDraft, ImageViewerImage, LoadoutTab,
-    MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange, PresetNamePrompt, PresetNameTarget,
-    PrimeApp, QuitAction, SettingsChange, StatusLaunchFailure, Tab, UnavailableLaunchWarning,
+    CapturedAccountDraft, ImageViewerImage, LoadoutTab, MAIN_PANEL_SCROLLABLE_ID, Message,
+    PendingSettingsChange, PresetNamePrompt, PresetNameTarget, PrimeApp, QuitAction,
+    SettingsChange, StatusLaunchFailure, Tab, UnavailableLaunchWarning,
 };
 use crate::{Dialog, StatusKind, appear_progress, status_bar_visible, status_spinner_active};
 

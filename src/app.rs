@@ -1,7 +1,6 @@
 use iced::widget::operation;
 use iced::{Task, window};
 use platform::image_cache::{CacheUsage, ImageCache};
-use platform::secret_clipboard::copy_secret_text;
 use platform::updater::{UpdateCheckOutcome, check_for_update, download_and_prepare_update};
 use riot::launch::{check_riot_client_window_visible, start_chat_proxy, valorant_is_running};
 use std::path::Path;
@@ -9,11 +8,9 @@ use std::path::Path;
 use ::accounts::loading::load_accounts;
 use ::accounts::profile::{AccountPenaltyStatus, AccountProfile, CompetitiveRank};
 use ::accounts::storage::{AccountRepository, StoredState};
-use ::accounts::transfer::{ImportedAccount, export_account, import_account};
+use ::login::AccountId;
 use ::login::files::remove_launcher_session_backup;
-use ::login::requests::{RedirectTokens, parse_redirect_tokens};
 use ::login::switch::launch_account;
-use ::login::{AccountId, AuthSession};
 
 use crate::accounts::details::{
     AccountActivityCheck, AccountAvailability, AccountRankResult, ActivityDetail,
@@ -34,8 +31,8 @@ use crate::widgets::image_assets::{
     cache_player_card_art, cache_rank_icons, fetch_current_client_version,
 };
 use crate::{
-    AccountExportOutput, AccountsTab, AppUpdateStatus, ImageViewerImage, ImageViewerSource,
-    LoadoutTab, MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange, PendingSettingsCheck,
+    AccountsTab, AppUpdateStatus, ImageViewerImage, ImageViewerSource, LoadoutTab,
+    MAIN_PANEL_SCROLLABLE_ID, Message, PendingSettingsChange, PendingSettingsCheck,
     PresetNamePrompt, PresetNameTarget, PrimeApp, QuitAction, SettingsChange, SettingsPage, Status,
     StatusKind, Tab, TabScrollOffsets, ViewRequest, background_refresh_active,
 };
@@ -3372,238 +3369,6 @@ impl PrimeApp {
             operation::scroll_to(MAIN_PANEL_SCROLLABLE_ID, top),
         ])
     }
-
-    pub(crate) fn request_export_account(&mut self, id: AccountId) -> Task<Message> {
-        if self.account_export_in_progress {
-            return Task::none();
-        }
-        let Some(account) = self
-            .state
-            .accounts
-            .iter()
-            .find(|account| account.id == id)
-            .cloned()
-        else {
-            self.open_account_menu = None;
-            self.account_switcher_open = false;
-            self.set_status(Status::error("Account profile no longer exists"));
-            return Task::none();
-        };
-
-        let account_id = account.id;
-        let display_name = account.display_name.clone();
-        let summary = account.summary();
-        self.close_account_surfaces();
-        self.set_status(Status::progress(format!("Exporting {summary}")));
-        self.account_export_in_progress = true;
-
-        Task::perform(
-            async move {
-                export_account(&account)
-                    .map(|payload| AccountExportOutput::new(account_id, display_name, payload))
-                    .map_err(|error| error.to_string())
-            },
-            |value| Message::Login(LoginMessage::AccountExportPrepared(value)),
-        )
-    }
-
-    pub(crate) fn account_export_prepared(
-        &mut self,
-        result: Result<AccountExportOutput, String>,
-    ) -> Task<Message> {
-        self.account_export_in_progress = false;
-        match result {
-            Ok(export) => {
-                // The export dialog is the result.
-                self.clear_progress_status();
-                self.login.exported_account = Some(export);
-            }
-            Err(error) => {
-                self.set_status(Status::error(format!("Could not export account: {error}")));
-            }
-        }
-
-        Task::none()
-    }
-
-    pub(crate) fn copy_account_export(&mut self) -> Task<Message> {
-        let Some(export) = &self.login.exported_account else {
-            self.set_status(Status::error(
-                "Could not export account: no export is ready",
-            ));
-            return Task::none();
-        };
-
-        let display_name = export.display_name.clone();
-        let payload = export.payload.clone();
-        Task::perform(
-            async move {
-                tokio::task::spawn_blocking(move || copy_secret_text(&payload))
-                    .await
-                    .map_err(|error| error.to_string())?
-                    .map_err(|error| error.to_string())
-            },
-            move |result| {
-                Message::Login(LoginMessage::AccountExportCopied(
-                    display_name.clone(),
-                    result,
-                ))
-            },
-        )
-    }
-
-    pub(crate) fn account_export_copied(
-        &mut self,
-        display_name: String,
-        result: Result<(), String>,
-    ) -> Task<Message> {
-        self.set_status(match result {
-            Ok(()) => Status::success(format!(
-                "Copied account export for {display_name}; it is kept out of clipboard history"
-            )),
-            Err(error) => Status::error(format!("Could not copy account export: {error}")),
-        });
-        Task::none()
-    }
-
-    pub(crate) fn close_account_export(&mut self) -> Task<Message> {
-        self.login.exported_account = None;
-        Task::none()
-    }
-
-    pub(crate) fn open_import_account(&mut self) -> Task<Message> {
-        self.close_account_surfaces();
-        self.login.show_import_account_prompt = true;
-        Task::none()
-    }
-
-    pub(crate) fn import_account_input_changed(&mut self, value: String) -> Task<Message> {
-        if self.login.import_account_in_progress {
-            return Task::none();
-        }
-
-        self.login.import_account_input = value;
-        Task::none()
-    }
-
-    pub(crate) fn cancel_import_account(&mut self) -> Task<Message> {
-        if self.login.import_account_in_progress {
-            self.set_status(Status::progress("Importing account"));
-            return Task::none();
-        }
-
-        self.login.show_import_account_prompt = false;
-        self.login.import_account_input.clear();
-        Task::none()
-    }
-
-    pub(crate) fn confirm_import_account(&mut self) -> Task<Message> {
-        if self.login.import_account_in_progress || self.update_blocks_new_work() {
-            return Task::none();
-        }
-
-        if self.login.import_account_input.trim().is_empty() {
-            self.set_status(Status::error(
-                "Could not import account: paste an account export first",
-            ));
-            return Task::none();
-        }
-
-        let input = self.login.import_account_input.clone();
-        let backup_root = self.repo.launcher_backups_dir();
-        let existing_accounts = self.state.accounts.clone();
-
-        self.login.import_account_in_progress = true;
-        self.set_status(Status::progress("Importing account"));
-
-        Task::perform(
-            async move {
-                import_account(&input, backup_root, &existing_accounts)
-                    .map_err(|error| error.to_string())
-            },
-            |value| Message::Login(LoginMessage::AccountImported(value)),
-        )
-    }
-
-    pub(crate) fn account_imported(
-        &mut self,
-        result: Result<ImportedAccount, String>,
-    ) -> Task<Message> {
-        self.login.import_account_in_progress = false;
-
-        match result {
-            Ok(imported) => {
-                let account_id = imported.account.id;
-                let summary = imported.account.summary();
-                let id_note = if imported.id_changed {
-                    " with a new local ID"
-                } else {
-                    ""
-                };
-
-                if self
-                    .state
-                    .accounts
-                    .iter()
-                    .any(|account| account.id == account_id)
-                {
-                    self.set_status(Status::error(
-                        "Could not import account: imported account ID already exists",
-                    ));
-                    return Task::none();
-                }
-
-                self.state.push_account(imported.account);
-                self.account_availability.remove(&account_id);
-                self.state.select_account(account_id);
-                self.login.show_import_account_prompt = false;
-                self.login.import_account_input.clear();
-                self.clear_selected_account_views();
-                self.set_status(Status::success(format!("Imported {summary}{id_note}")));
-                return Task::batch([self.save_task(), self.load_account_tab(account_id)]);
-            }
-            Err(error) => {
-                self.set_status(Status::error(format!("Could not import account: {error}")));
-            }
-        }
-
-        Task::none()
-    }
-
-    pub(crate) fn redirect_changed(&mut self, value: String) -> Task<Message> {
-        self.login.redirect_input = value;
-        Task::none()
-    }
-
-    pub(crate) fn import_redirect(&mut self) -> Task<Message> {
-        let Some(account) = self.state.selected_account_mut() else {
-            self.account_switcher_open = false;
-            self.set_status(Status::error("Select an account before importing a token"));
-            return Task::none();
-        };
-
-        match parse_redirect_tokens(&self.login.redirect_input)
-            .map_err(|error| error.to_string())
-            .and_then(|tokens| redirect_session_for_account(account, tokens))
-        {
-            Ok(session) => {
-                let account_id = account.id;
-                let summary = account.summary();
-                account.session = Some(session);
-                self.login.redirect_input.clear();
-                self.set_status(Status::success(format!(
-                    "Imported Riot redirect token for {summary}"
-                )));
-                Task::batch([self.save_task(), self.load_account_tab(account_id)])
-            }
-            Err(error) => {
-                self.set_status(Status::error(format!(
-                    "Could not import redirect token: {error}"
-                )));
-                Task::none()
-            }
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -3750,27 +3515,6 @@ fn trim_memory() -> Task<Message> {
         unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
     })
     .discard()
-}
-
-/// Turns imported redirect tokens into a session for this profile, refusing tokens issued for a
-/// different Riot account so API calls never act on another account under this profile's name.
-fn redirect_session_for_account(
-    account: &AccountProfile,
-    tokens: RedirectTokens,
-) -> Result<AuthSession, String> {
-    match tokens.subject() {
-        Some(subject) => account
-            .check_puuid(&subject)
-            .map_err(|error| error.to_string())?,
-        None if account.puuid.is_some() => {
-            return Err(
-                "Prime could not read which Riot account this token belongs to".to_string(),
-            );
-        }
-        None => {}
-    }
-
-    Ok(tokens.into_session())
 }
 
 /// The name a new preset starts with.

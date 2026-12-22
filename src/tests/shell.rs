@@ -329,7 +329,11 @@ fn a_dialog_that_opens_is_its_own_feedback_without_a_toast() {
 
     let _ = app.update(Message::Login(LoginMessage::RequestExportAccount(first.id)));
     let _ = app.update(Message::Login(LoginMessage::AccountExportPrepared(Ok(
-        crate::AccountExportOutput::new(first.id, "Main".to_string(), "payload".to_string()),
+        crate::login::transfer::AccountExportOutput::new(
+            first.id,
+            "Main".to_string(),
+            "payload".to_string(),
+        ),
     ))));
     assert!(app.login.exported_account.is_some());
     assert!(!status_bar_visible(&app));
