@@ -1,3 +1,5 @@
+use ::login::game_start::LaunchStage;
+
 use super::*;
 
 fn launchable_account(app: &PrimeApp, name: &str) -> AccountProfile {
@@ -92,8 +94,8 @@ fn a_started_chat_proxy_is_kept() {
     let account = launchable_account(&app, "Main");
     app.state.push_account(account.clone());
     app.launch.launching_account = Some(account.id);
-    // The old Riot Client window, seen while the proxy started.
-    app.launch.launch_client_open = true;
+    // Left by an earlier launch.
+    app.launch.progress.set(LaunchStage::Starting);
 
     let task = app.update(Message::Launch(LaunchMessage::ChatProxyStarted(
         account.id,
@@ -101,7 +103,7 @@ fn a_started_chat_proxy_is_kept() {
     )));
 
     assert!(task.units() > 0, "launches through the proxy");
-    assert!(!app.launch.launch_client_open);
+    assert_eq!(app.launch.progress.stage(), LaunchStage::Opening);
     assert!(app.launch.chat_proxy.is_some());
 }
 

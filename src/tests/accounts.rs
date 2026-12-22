@@ -28,19 +28,16 @@ fn cancel_unavailable_launch_clears_launch_state() {
     });
     let mut preflight = Some(account_id);
     let mut launching = Some(account_id);
-    let mut progress_checking = true;
 
     cancel_unavailable_launch_state(
         &mut warning,
         &mut preflight,
         &mut launching,
-        &mut progress_checking,
     );
 
     assert_eq!(warning, None);
     assert_eq!(preflight, None);
     assert_eq!(launching, None);
-    assert!(!progress_checking);
 }
 
 #[test]

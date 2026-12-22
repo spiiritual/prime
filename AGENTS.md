@@ -36,7 +36,11 @@ Accounts tab:
 - Launches VALORANT for the selected account: closes Riot Client and VALORANT, restores that account's
   saved Riot Client `Data`, then runs `RiotClientServices.exe --launch-product=valorant --launch-patchline=live`.
   Launch needs a captured login, and warns first when the game is running or the account is in a match,
-  agent select or a lobby.
+  agent select or a lobby. That argument alone may only open Riot Client: Riot can switch auto-start
+  off from its servers. So Prime waits until Riot Client is signed in as that account, up to date and
+  allows a launch, saves the login it renewed while signing in, and asks once for the game over the
+  local API. The button shows what it waits for, and says so when Riot Client needs the player to
+  sign in or press Play.
 - Shows each account's rank, level and penalties, and refreshes its PUUID, Riot ID and shard on request.
 - Exports and imports an account, with its captured login, as text. Exports are copied to the clipboard
   without entering Windows clipboard history.
@@ -211,7 +215,8 @@ reader as a subscription.
 (`AccountProfile::login_input`), and the PUUID check; `requests.rs` the sign-in requests and
 redirect-token parsing; `riot_client.rs` the running Riot Client's session; `session.rs` an
 account's API session, identity, region and shard; `capture.rs` login capture; `switch.rs`
-switching accounts and launching; `files/` the Riot Client's saved login on disk. It uses no iced,
+switching accounts and launching; `game_start.rs` when to ask Riot Client for VALORANT, and what a
+launch waits for; `files/` the Riot Client's saved login on disk. It uses no iced,
 account profiles, storage or UI. The app writes `::login::` with the leading colons.
 
 `crates/accounts/src/`: the accounts Prime keeps. `profile.rs` has `AccountProfile`, with its rank
@@ -311,6 +316,11 @@ written.
   mode; `HideAccountLevel` is a separate setting). The local Riot Client's
   `POST /player-account/lookup/v2/namesets-for-puuids` (`{"puuids": [...]}`, v1 is gone) ignores
   streamer mode, so with "Show hidden details" on Live Match names them from it.
+- Riot Client's `autoLaunch.disabled` flag, set by Riot's servers and on in every log that shows it
+  since 2026-11-22, makes `--launch-product` stop at the Play button (`willAutoLaunch` turns false in
+  its log). The local API's `POST /product-launcher/v1/products/valorant/patchlines/live` does what
+  Play does. It answers only once the game has started (9 seconds), and `/eligibility` under it says
+  whether the game may be launched.
 - The chat proxy passes `--client-config-url=http://127.0.0.1:{port}` (no quotes) and rewrites
   `chat.host`, `chat.port` and `chat.affinities` in Riot's client config. The real server is the
   player's affinity host from `riot-geo.pas.si.riotgames.com/pas/v1/service/chat`, unless

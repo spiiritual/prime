@@ -2,6 +2,7 @@
 
 pub mod capture;
 pub mod files;
+pub mod game_start;
 pub mod input;
 pub mod requests;
 pub mod riot_client;

@@ -51,7 +51,6 @@ const CHAT_PROXY_PAUSED: bool = !cfg!(test);
 
 const LOADING_TICK_INTERVAL: Duration = Duration::from_millis(120);
 const SHOP_RESET_CHECK_INTERVAL: Duration = Duration::from_secs(1);
-const LAUNCH_PROGRESS_CHECK_INTERVAL: Duration = Duration::from_secs(1);
 const ACCOUNT_AVAILABILITY_REFRESH_INTERVAL: Duration = Duration::from_secs(60);
 const RIOT_CLIENT_CHECK_INTERVAL: Duration = Duration::from_secs(5);
 /// While a login capture waits, how often Prime asks Riot Client whether someone signed in.
@@ -148,14 +147,6 @@ fn app_subscription(app: &PrimeApp) -> Subscription<Message> {
     // Nobody sees the spinner while minimized, and a stuck progress status would keep it ticking.
     if loading_indicator_active(app) && !app.window_minimized {
         subscriptions.push(iced::time::every(LOADING_TICK_INTERVAL).map(|_| Message::LoadingTick));
-    }
-
-    // Once Riot Client shows, the button stops waiting for it.
-    if app.launch.launching_account.is_some() && !app.launch.launch_client_open {
-        subscriptions.push(
-            iced::time::every(LAUNCH_PROGRESS_CHECK_INTERVAL)
-                .map(|_| Message::Launch(LaunchMessage::LaunchProgressTick)),
-        );
     }
 
     // Availability polling makes requests for every account, so it pauses while nobody can see it,

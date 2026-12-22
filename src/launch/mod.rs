@@ -5,10 +5,11 @@ pub(crate) mod status_menu;
 
 use iced::Task;
 use riot::chat_proxy::{ChatProxy, PresenceStatus};
-use riot::launch::{check_riot_client_window_visible, start_chat_proxy, valorant_is_running};
+use riot::launch::{start_chat_proxy, valorant_is_running};
 
 use ::accounts::profile::AccountProfile;
 use ::login::AccountId;
+use ::login::game_start::LaunchProgress;
 use ::login::switch::{LaunchAccountResult, launch_account};
 
 use crate::accounts::details::{
@@ -22,9 +23,8 @@ pub(crate) struct LaunchUi {
     pub(crate) launch_preflight_account: Option<AccountId>,
     pub(crate) unavailable_launch_warning: Option<UnavailableLaunchWarning>,
     pub(crate) launching_account: Option<AccountId>,
-    pub(crate) launch_progress_checking: bool,
-    /// Riot Client's window is up and the launch waits for VALORANT's.
-    pub(crate) launch_client_open: bool,
+    /// What the launch in flight is waiting for; its button shows it.
+    pub(crate) progress: LaunchProgress,
     /// The chat proxy the last launch went through. Dropping it stops the proxy.
     pub(crate) chat_proxy: Option<ChatProxy>,
     pub(crate) riot_client_checking: bool,
@@ -64,8 +64,6 @@ pub(crate) enum LaunchMessage {
     RiotClientChecked(bool),
     ToggleStatusMenu,
     PresenceStatusPicked(PresenceStatus),
-    LaunchProgressTick,
-    LaunchProgressChecked(Result<bool, String>),
     LaunchFinished(Result<LaunchAccountResult, String>),
 }
 
@@ -89,8 +87,6 @@ impl PrimeApp {
             }
             LaunchMessage::ToggleStatusMenu => self.toggle_status_menu(),
             LaunchMessage::PresenceStatusPicked(status) => self.presence_status_picked(status),
-            LaunchMessage::LaunchProgressTick => self.launch_progress_tick(),
-            LaunchMessage::LaunchProgressChecked(result) => self.launch_progress_checked(result),
             LaunchMessage::LaunchFinished(result) => self.launch_finished(result),
         }
     }
@@ -227,7 +223,6 @@ impl PrimeApp {
             &mut self.launch.unavailable_launch_warning,
             &mut self.launch.launch_preflight_account,
             &mut self.launch.launching_account,
-            &mut self.launch.launch_progress_checking,
         );
         self.clear_progress_status();
         Task::none()
@@ -292,7 +287,6 @@ impl PrimeApp {
             }
             Err(error) if !self.state.presence_status.is_online() => {
                 self.launch.launching_account = None;
-                self.launch.launch_progress_checking = false;
                 self.clear_progress_status();
                 self.close_popovers();
                 self.launch.status_launch_failure = Some(StatusLaunchFailure {
@@ -334,7 +328,6 @@ impl PrimeApp {
         };
 
         self.launch.launching_account = Some(account_id);
-        self.launch.launch_progress_checking = false;
         // The launch restarts Riot Client, so the last proxy has nothing left to carry.
         self.launch.chat_proxy = None;
         self.run_account_launch(account, None)
@@ -393,36 +386,10 @@ impl PrimeApp {
         self.save_task()
     }
 
-    fn launch_progress_tick(&mut self) -> Task<Message> {
-        if self.launch.launching_account.is_none() || self.launch.launch_progress_checking {
-            return Task::none();
-        }
-
-        self.launch.launch_progress_checking = true;
-        Task::perform(check_riot_client_window_visible(), |result| {
-            Message::Launch(LaunchMessage::LaunchProgressChecked(result))
-        })
-    }
-
-    fn launch_progress_checked(&mut self, result: Result<bool, String>) -> Task<Message> {
-        self.launch.launch_progress_checking = false;
-
-        if self.launch.launching_account.is_none() {
-            return Task::none();
-        }
-
-        if matches!(result, Ok(true)) {
-            self.launch.launch_client_open = true;
-        }
-
-        Task::none()
-    }
-
     fn launch_finished(&mut self, result: Result<LaunchAccountResult, String>) -> Task<Message> {
         match result {
             Ok(result) => {
                 let launched_account = self.launch.launching_account.take();
-                self.launch.launch_progress_checking = false;
                 let mut saved_backup =
                     self.store_previous_account_backup(result.previous_account_backup);
 
@@ -455,7 +422,6 @@ impl PrimeApp {
             }
             Err(error) => {
                 self.launch.launching_account = None;
-                self.launch.launch_progress_checking = false;
                 self.launch.chat_proxy = None;
                 self.set_status(Status::error(format!("Launch failed: {error}")));
                 Task::none()
@@ -471,8 +437,6 @@ impl PrimeApp {
         self.launch.unavailable_launch_warning = None;
         self.clear_progress_status();
         self.launch.launching_account = Some(id);
-        self.launch.launch_progress_checking = false;
-        self.launch.launch_client_open = false;
 
         // Shop and Loadout show the selected account, so they reload when launching switched it.
         let reload = if selection_changed {
@@ -516,13 +480,23 @@ impl PrimeApp {
         config_port: Option<u16>,
     ) -> Task<Message> {
         let riot_client_path = self.state.riot_client_path.clone();
-        // Only a Riot Client window seen from here on is the one this launch opens.
-        self.launch.launch_client_open = false;
+        // A new one each time, so an earlier launch can't change what this one shows.
+        let progress = LaunchProgress::default();
+        self.launch.progress = progress.clone();
         let backup = account.launcher_session.clone();
         let saved_sessions = self.saved_launcher_sessions();
 
         Task::perform(
-            async move { launch_account(riot_client_path, config_port, backup, saved_sessions).await },
+            async move {
+                launch_account(
+                    riot_client_path,
+                    config_port,
+                    backup,
+                    saved_sessions,
+                    progress,
+                )
+                .await
+            },
             |result| Message::Launch(LaunchMessage::LaunchFinished(result)),
         )
     }
@@ -565,12 +539,10 @@ pub(crate) fn cancel_unavailable_launch_state(
     unavailable_launch_warning: &mut Option<UnavailableLaunchWarning>,
     launch_preflight_account: &mut Option<AccountId>,
     launching_account: &mut Option<AccountId>,
-    launch_progress_checking: &mut bool,
 ) {
     *unavailable_launch_warning = None;
     *launch_preflight_account = None;
     *launching_account = None;
-    *launch_progress_checking = false;
 }
 
 /// The account's activity, and whether VALORANT is running on this PC.

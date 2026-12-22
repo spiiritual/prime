@@ -9,6 +9,7 @@ use time::{OffsetDateTime, UtcOffset};
 
 use ::accounts::profile::{AccountProfile, CompetitiveRank};
 use ::login::AccountId;
+use ::login::game_start::LaunchStage;
 
 use crate::accounts::details::AccountAvailability;
 use crate::launch::LaunchMessage;
@@ -367,10 +368,13 @@ fn meta_value<'a>(value: impl iced::widget::text::IntoFragment<'a>) -> iced::wid
 /// Launch, or Capture login when there's no login to launch with.
 fn launch_button<'a>(app: &'a PrimeApp, account: &'a AccountProfile) -> Element<'a, Message> {
     let busy_label = if app.launch.launching_account == Some(account.id) {
-        Some(if app.launch.launch_client_open {
-            "Waiting for VALORANT…"
-        } else {
-            "Launching…"
+        Some(match app.launch.progress.stage() {
+            LaunchStage::Opening => "Launching…",
+            LaunchStage::SigningIn => "Signing in…",
+            LaunchStage::Updating => "Updating VALORANT…",
+            LaunchStage::Starting => "Starting VALORANT…",
+            LaunchStage::NeedsSignIn => "Sign in to Riot Client",
+            LaunchStage::NeedsPlay => "Press Play in Riot Client",
         })
     } else if app.launch.launch_preflight_account == Some(account.id) {
         Some("Checking…")

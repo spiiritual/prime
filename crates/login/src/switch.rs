@@ -1,23 +1,31 @@
 //! Switching Riot Client to a saved account and launching VALORANT.
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use riot::launch::{
-    VALORANT_OPEN_POLL_INTERVAL, VALORANT_OPEN_TIMEOUT, close_riot_processes, launch_valorant,
-    wait_for_valorant_window,
+    check_valorant_window, close_riot_processes, launch_valorant, valorant_is_running,
 };
+use riot::local_client::{launch_readiness, start_valorant};
 
 use crate::files::{
     apply_launcher_session_backup, sync_current_launcher_session_backup,
     sync_signed_in_launcher_session,
 };
+use crate::game_start::{GameStart, LaunchProgress, LaunchStage, Step};
 use crate::{AccountId, LauncherSessionBackup};
 
+const VALORANT_OPEN_TIMEOUT: Duration = Duration::from_secs(300);
+const VALORANT_OPEN_POLL_INTERVAL: Duration = Duration::from_secs(1);
+
+/// Restores `backup`'s login, opens Riot Client and gets VALORANT running, keeping `progress` on
+/// what it's waiting for. Returns once VALORANT's window shows.
 pub async fn launch_account(
     riot_client_path: Option<PathBuf>,
     chat_proxy_port: Option<u16>,
     backup: Option<LauncherSessionBackup>,
     saved_sessions: Vec<(AccountId, LauncherSessionBackup)>,
+    progress: LaunchProgress,
 ) -> Result<LaunchAccountResult, String> {
     let backup = require_launcher_session(backup)?;
 
@@ -28,7 +36,7 @@ pub async fn launch_account(
         saved_sessions,
     )
     .await?;
-    wait_for_valorant_window(VALORANT_OPEN_TIMEOUT, VALORANT_OPEN_POLL_INTERVAL).await?;
+    start_game(&backup, &progress).await?;
     let sync = sync_launcher_session_after_launch(backup).await;
 
     Ok(LaunchAccountResult {
@@ -70,6 +78,52 @@ async fn prepare_account_launch(
     })
     .await
     .map_err(|error| format!("failed to join VALORANT launch preparation task: {error}"))?
+}
+
+/// Waits for VALORANT's window, asking Riot Client for the game once it's ready.
+async fn start_game(
+    backup: &LauncherSessionBackup,
+    progress: &LaunchProgress,
+) -> Result<(), String> {
+    let started = Instant::now();
+    let mut waiting_since = started;
+    let mut game = GameStart::new(&backup.puuid);
+
+    while waiting_since.elapsed() < VALORANT_OPEN_TIMEOUT {
+        if check_valorant_window().await? {
+            return Ok(());
+        }
+
+        let riot_client = launch_readiness().await;
+        let game_running = valorant_is_running().await;
+        match game.next(riot_client.as_ref(), game_running, started.elapsed()) {
+            Step::Wait(stage) => {
+                // An update takes as long as it takes.
+                if stage == LaunchStage::Updating {
+                    waiting_since = Instant::now();
+                }
+                progress.set(stage);
+            }
+            Step::Ask => {
+                progress.set(LaunchStage::Starting);
+                // Riot Client replaces the login as it signs in, so save the new one now: a
+                // launch that stalls from here on would leave the old one. The save once the
+                // window shows reports any failure.
+                let _ = sync_launcher_session_after_launch(backup.clone()).await;
+                game.answered(start_valorant().await.is_ok(), started.elapsed());
+            }
+        }
+
+        tokio::time::sleep(VALORANT_OPEN_POLL_INTERVAL).await;
+    }
+
+    Err(match progress.stage() {
+        LaunchStage::NeedsSignIn => {
+            "Riot Client didn't sign in to this account. Sign in there, or re-capture its login"
+        }
+        _ => "VALORANT didn't open. Press Play in Riot Client, or launch again",
+    }
+    .to_string())
 }
 
 async fn sync_launcher_session_after_launch(

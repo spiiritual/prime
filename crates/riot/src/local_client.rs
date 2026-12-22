@@ -1,5 +1,5 @@
-//! The Riot Client's local API on this PC: the live match score, the names players hide, and who
-//! is signed in.
+//! The Riot Client's local API on this PC: the live match score, the names players hide, who is
+//! signed in, and starting VALORANT.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -9,6 +9,9 @@ use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use serde::Deserialize;
 
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(5);
+/// Riot Client answers a request to start the game only once it has: 9 seconds when measured.
+const START_TIMEOUT: Duration = Duration::from_secs(60);
+const VALORANT_LAUNCHER: &str = "/product-launcher/v1/products/valorant/patchlines/live";
 
 /// The team scores of a match in progress, from the selected account's side.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -182,6 +185,99 @@ pub async fn entitlements_token_body() -> Option<String> {
 /// Whether the Riot Client is running on this PC, judged by its lockfile.
 pub fn riot_client_running() -> bool {
     read_lockfile().is_some()
+}
+
+/// Whether Riot Client can start VALORANT now, and as whom.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LaunchReadiness {
+    pub signed_in_puuid: Option<String>,
+    pub install: InstallState,
+    /// Riot Client's own check that the game may be launched.
+    pub can_launch: bool,
+    /// Riot Client says it will start the game by itself.
+    pub will_auto_start: bool,
+}
+
+/// VALORANT's files, as Riot Client sees them.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InstallState {
+    UpToDate,
+    /// Updating, repairing or checking the files.
+    Updating,
+    /// Not installed, or an update Riot Client hasn't started.
+    NeedsPlayer,
+    Unknown,
+}
+
+/// What Riot Client says about starting VALORANT, or `None` while its local API doesn't answer.
+pub async fn launch_readiness() -> Option<LaunchReadiness> {
+    let auth = read_lockfile()?;
+    let get = |path: &'static str| {
+        let auth = &auth;
+        async move { local_request(auth, |client, base| client.get(format!("{base}{path}"))).await }
+    };
+    // Answers as soon as the local API is up, so its failure means the API isn't.
+    let context = get("/riot-client-lifecycle/v1/product-context").await;
+    let eligibility = format!("{VALORANT_LAUNCHER}/eligibility");
+    let (token, install, eligible) = tokio::join!(
+        get("/entitlements/v1/token"),
+        get("/patch/v1/installs/valorant.live/status"),
+        local_request(&auth, |client, base| client
+            .get(format!("{base}{eligibility}"))),
+    );
+    if context.is_err() && token.is_err() && install.is_err() && eligible.is_err() {
+        return None;
+    }
+
+    Some(readiness(
+        context.ok().as_deref(),
+        token.ok().as_deref(),
+        install.ok().as_deref(),
+        eligible.ok().as_deref(),
+    ))
+}
+
+/// Reads the bodies [`launch_readiness`] fetched; `None` is a request that failed.
+fn readiness(
+    context: Option<&str>,
+    token: Option<&str>,
+    install: Option<&str>,
+    eligible: Option<&str>,
+) -> LaunchReadiness {
+    let json = |body: Option<&str>| {
+        body.and_then(|body| serde_json::from_str::<serde_json::Value>(body).ok())
+            .unwrap_or_default()
+    };
+    LaunchReadiness {
+        signed_in_puuid: json(token)["subject"]
+            .as_str()
+            .and_then(|puuid| platform::non_empty_string(puuid.to_string())),
+        install: match json(install)["patch"]["state"].as_str() {
+            Some("up_to_date") => InstallState::UpToDate,
+            Some("updating" | "repairing" | "pending_verify") => InstallState::Updating,
+            Some("not_installed" | "out_of_date") => InstallState::NeedsPlayer,
+            _ => InstallState::Unknown,
+        },
+        can_launch: json(eligible) == serde_json::Value::Bool(true),
+        will_auto_start: json(context)["willAutoLaunch"] == serde_json::Value::Bool(true),
+    }
+}
+
+/// Asks Riot Client to start VALORANT, as its Play button does. Returns once it has.
+pub async fn start_valorant() -> Result<(), String> {
+    let auth = read_lockfile().ok_or_else(|| "Riot Client isn't running".to_string())?;
+    log::info!("asking Riot Client to start VALORANT");
+    let result = local_request(&auth, |client, base| {
+        client
+            .post(format!("{base}{VALORANT_LAUNCHER}"))
+            .timeout(START_TIMEOUT)
+    })
+    .await;
+    match &result {
+        Ok(_) => log::info!("Riot Client started VALORANT"),
+        Err(error) => log::warn!("Riot Client didn't start VALORANT: {error}"),
+    }
+    result.map(drop)
 }
 
 #[derive(Deserialize)]
@@ -408,5 +504,55 @@ mod tests {
             presence_score(&body, "self"),
             Err(ScoreUnavailable::Failed(_))
         ));
+    }
+
+    #[test]
+    fn reads_when_valorant_can_start() {
+        let ready = readiness(
+            Some(r#"{"patchlineId":"live","productId":"valorant","willAutoLaunch":false}"#),
+            Some(r#"{"accessToken":"a","subject":"puuid","token":"t"}"#),
+            Some(r#"{"patch":{"state":"up_to_date"}}"#),
+            Some("true"),
+        );
+
+        assert_eq!(
+            ready,
+            LaunchReadiness {
+                signed_in_puuid: Some("puuid".to_string()),
+                install: InstallState::UpToDate,
+                can_launch: true,
+                will_auto_start: false,
+            }
+        );
+    }
+
+    #[test]
+    fn failed_or_odd_answers_never_read_as_ready() {
+        for body in [None, Some("not json"), Some("null"), Some("[]"), Some("{}")] {
+            assert_eq!(
+                readiness(body, body, body, body),
+                LaunchReadiness {
+                    signed_in_puuid: None,
+                    install: InstallState::Unknown,
+                    can_launch: false,
+                    will_auto_start: false,
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn reads_an_update_in_progress_or_waiting() {
+        for (state, expected) in [
+            ("updating", InstallState::Updating),
+            ("repairing", InstallState::Updating),
+            ("pending_verify", InstallState::Updating),
+            ("out_of_date", InstallState::NeedsPlayer),
+            ("not_installed", InstallState::NeedsPlayer),
+            ("something_new", InstallState::Unknown),
+        ] {
+            let body = format!(r#"{{"patch":{{"state":"{state}"}}}}"#);
+            assert_eq!(readiness(None, None, Some(&body), None).install, expected);
+        }
     }
 }
