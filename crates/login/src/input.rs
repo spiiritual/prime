@@ -15,7 +15,7 @@ pub struct LoginInput {
 
 impl LoginInput {
     /// Checks that a Riot login belongs to this account.
-    pub fn check_puuid(&self, puuid: &str) -> Result<(), AccountSessionError> {
+    pub(crate) fn check_puuid(&self, puuid: &str) -> Result<(), AccountSessionError> {
         check_puuid(self.puuid.as_deref(), puuid)
     }
 }

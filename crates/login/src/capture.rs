@@ -15,8 +15,8 @@ use crate::session::{reauth_launcher_backup, resolve_session_shard};
 use crate::switch::PreviousAccountSync;
 use crate::{AccountId, AuthSession, LauncherSessionBackup};
 
-pub const LOGIN_CAPTURE_TIMEOUT: Duration = Duration::from_secs(600);
-pub const LOGIN_CAPTURE_POLL_INTERVAL: Duration = Duration::from_secs(2);
+const LOGIN_CAPTURE_TIMEOUT: Duration = Duration::from_secs(600);
+const LOGIN_CAPTURE_POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 /// Closes VALORANT and Riot Client, saves the signed-in account's live login to its backup, clears
 /// the live login and reopens Riot Client for a sign-in. Riot may have rotated the signed-in
@@ -71,7 +71,7 @@ pub async fn finish_verified_launcher_session_login(
     }
 }
 
-pub async fn wait_for_launcher_session_capture(
+async fn wait_for_launcher_session_capture(
     account_id: AccountId,
     backup_root: PathBuf,
     timeout: Duration,
@@ -97,7 +97,7 @@ pub async fn wait_for_launcher_session_capture(
 
 /// Riot Client has kept no login yet. Signing in without "Stay signed in" leaves either no
 /// settings file or one without a refresh token, and both wait for the user to sign in again.
-pub fn is_pending_launcher_capture_error(error: &LauncherSessionError) -> bool {
+fn is_pending_launcher_capture_error(error: &LauncherSessionError) -> bool {
     matches!(
         error,
         LauncherSessionError::PrivateSettingsNotFound | LauncherSessionError::MissingRefreshToken
@@ -163,7 +163,7 @@ async fn close_riot_client_after_capture() -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-pub async fn enrich_captured_account(
+async fn enrich_captured_account(
     captured: CapturedLauncherSession,
 ) -> Result<CapturedAccountDraft, String> {
     let mut draft = CapturedAccountDraft::new(captured.account_id, captured.backup);
@@ -177,9 +177,7 @@ pub async fn enrich_captured_account(
     Ok(draft)
 }
 
-pub async fn enrich_captured_account_identity(
-    draft: &mut CapturedAccountDraft,
-) -> Result<(), String> {
+async fn enrich_captured_account_identity(draft: &mut CapturedAccountDraft) -> Result<(), String> {
     let identity = resolve_captured_launcher_identity(&draft.backup, draft.shard).await?;
 
     draft.puuid = identity.puuid.clone();
@@ -246,7 +244,7 @@ pub struct CapturedAccountDraft {
 }
 
 impl CapturedAccountDraft {
-    pub fn new(account_id: AccountId, backup: LauncherSessionBackup) -> Self {
+    fn new(account_id: AccountId, backup: LauncherSessionBackup) -> Self {
         let puuid = backup.puuid.clone();
 
         Self {

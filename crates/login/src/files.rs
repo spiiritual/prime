@@ -13,10 +13,11 @@ mod backup_files;
 mod private_settings;
 
 use backup_files::{clear_dir, replace_dir_contents};
+use private_settings::private_settings_refresh_token;
+pub use private_settings::{has_private_settings_refresh_token, private_settings_signed_in_puuid};
 use private_settings::{
     private_settings_is_legacy_ssid_login, update_private_settings_refresh_token,
 };
-pub use private_settings::{private_settings_refresh_token, private_settings_signed_in_puuid};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CapturedLauncherSession {
@@ -24,7 +25,7 @@ pub struct CapturedLauncherSession {
     pub backup: LauncherSessionBackup,
 }
 
-pub fn capture_current_launcher_session(
+pub(crate) fn capture_current_launcher_session(
     account_id: AccountId,
     backup_root: impl AsRef<Path>,
 ) -> Result<CapturedLauncherSession, LauncherSessionError> {
@@ -34,13 +35,13 @@ pub fn capture_current_launcher_session(
     capture_launcher_session_from_data_dir(account_id, source_data_dir, backup_root)
 }
 
-pub fn ready_launcher_data_dir(data_dirs: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
+fn ready_launcher_data_dir(data_dirs: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
     data_dirs
         .into_iter()
         .find(|dir| read_data_dir_refresh_token(dir).is_ok())
 }
 
-pub fn capture_launcher_session_from_data_dir(
+fn capture_launcher_session_from_data_dir(
     account_id: AccountId,
     source_data_dir: impl AsRef<Path>,
     backup_root: impl AsRef<Path>,
@@ -68,7 +69,7 @@ pub fn capture_launcher_session_from_data_dir(
     })
 }
 
-pub fn apply_launcher_session_backup(
+pub(crate) fn apply_launcher_session_backup(
     backup: &LauncherSessionBackup,
 ) -> Result<PathBuf, LauncherSessionError> {
     let target_data_dir = default_restore_data_dir();
@@ -76,7 +77,7 @@ pub fn apply_launcher_session_backup(
     Ok(target_data_dir)
 }
 
-pub fn apply_launcher_session_backup_to_dir(
+fn apply_launcher_session_backup_to_dir(
     backup: &LauncherSessionBackup,
     target_data_dir: impl AsRef<Path>,
 ) -> Result<(), LauncherSessionError> {
@@ -87,7 +88,7 @@ pub fn apply_launcher_session_backup_to_dir(
     replace_dir_contents(&backup.data_dir, target_data_dir.as_ref())
 }
 
-pub fn sync_current_launcher_session_backup(
+pub(crate) fn sync_current_launcher_session_backup(
     backup: &LauncherSessionBackup,
 ) -> Result<LauncherSessionBackup, LauncherSessionError> {
     let source_data_dir = ready_launcher_data_dir(default_data_dirs())
@@ -96,7 +97,7 @@ pub fn sync_current_launcher_session_backup(
     sync_launcher_session_backup_from_data_dir(backup, source_data_dir)
 }
 
-pub fn sync_launcher_session_backup_from_data_dir(
+fn sync_launcher_session_backup_from_data_dir(
     backup: &LauncherSessionBackup,
     source_data_dir: impl AsRef<Path>,
 ) -> Result<LauncherSessionBackup, LauncherSessionError> {
@@ -129,7 +130,7 @@ pub fn sync_launcher_session_backup_from_data_dir(
 /// Saves the live Riot Client login back to whichever saved account it belongs to, so switching away
 /// from it does not lose a refresh token Riot rotated since the last capture. Returns the account
 /// whose backup was updated, or `None` when the live login does not belong to a saved account.
-pub fn sync_signed_in_launcher_session(
+pub(crate) fn sync_signed_in_launcher_session(
     saved_sessions: &[(AccountId, LauncherSessionBackup)],
 ) -> Result<Option<(AccountId, LauncherSessionBackup)>, LauncherSessionError> {
     let Some(source_data_dir) = ready_launcher_data_dir(default_data_dirs()) else {
@@ -139,7 +140,7 @@ pub fn sync_signed_in_launcher_session(
     sync_signed_in_launcher_session_from_data_dir(saved_sessions, source_data_dir)
 }
 
-pub fn sync_signed_in_launcher_session_from_data_dir(
+fn sync_signed_in_launcher_session_from_data_dir(
     saved_sessions: &[(AccountId, LauncherSessionBackup)],
     source_data_dir: impl AsRef<Path>,
 ) -> Result<Option<(AccountId, LauncherSessionBackup)>, LauncherSessionError> {
@@ -159,7 +160,7 @@ pub fn sync_signed_in_launcher_session_from_data_dir(
     Ok(Some((*account_id, synced)))
 }
 
-pub fn read_backup_refresh_token(
+pub(crate) fn read_backup_refresh_token(
     backup: &LauncherSessionBackup,
 ) -> Result<String, LauncherSessionError> {
     let settings = read_backup_private_settings(backup)?;
@@ -167,7 +168,7 @@ pub fn read_backup_refresh_token(
     private_settings_refresh_token(&settings).ok_or(LauncherSessionError::MissingRefreshToken)
 }
 
-pub fn persist_refreshed_refresh_token(
+pub(crate) fn persist_refreshed_refresh_token(
     backup: &LauncherSessionBackup,
     refresh_token: &str,
 ) -> Result<(), LauncherSessionError> {
@@ -283,7 +284,7 @@ pub fn remove_unreferenced_launcher_backups(
     Ok(removed)
 }
 
-pub fn clear_existing_launcher_data_dirs() -> Result<usize, LauncherSessionError> {
+pub(crate) fn clear_existing_launcher_data_dirs() -> Result<usize, LauncherSessionError> {
     let mut cleared = 0;
 
     for data_dir in default_data_dirs() {
@@ -296,7 +297,7 @@ pub fn clear_existing_launcher_data_dirs() -> Result<usize, LauncherSessionError
     Ok(cleared)
 }
 
-pub fn default_data_dirs() -> Vec<PathBuf> {
+fn default_data_dirs() -> Vec<PathBuf> {
     let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") else {
         return Vec::new();
     };

@@ -10,7 +10,7 @@ use thiserror::Error;
 
 use crate::profile::AccountProfile;
 use ::login::files::{
-    PRIVATE_SETTINGS_FILE, private_settings_refresh_token, private_settings_signed_in_puuid,
+    PRIVATE_SETTINGS_FILE, has_private_settings_refresh_token, private_settings_signed_in_puuid,
 };
 use ::login::input::AccountSessionError;
 use ::login::{AccountId, LauncherSessionBackup};
@@ -227,7 +227,7 @@ fn validate_imported_launcher_session(
     // sign in, so reject them now instead of failing on the first launch.
     let settings = String::from_utf8(base64_decode(&settings_file.contents)?)
         .map_err(|_| AccountTransferError::LegacyLauncherSession)?;
-    if private_settings_refresh_token(&settings).is_none() {
+    if !has_private_settings_refresh_token(&settings) {
         return Err(AccountTransferError::LegacyLauncherSession);
     }
     if let Some(signed_in_puuid) = private_settings_signed_in_puuid(&settings)

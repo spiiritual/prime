@@ -8,8 +8,6 @@ pub mod riot_client;
 pub mod session;
 pub mod switch;
 
-pub use input::{AccountSessionError, LoginInput, check_puuid};
-
 use std::fmt;
 use std::path::PathBuf;
 
@@ -89,13 +87,13 @@ impl AuthSession {
 
     /// Counts a token as expired a minute early, so one that runs out between this check and
     /// the request it's for isn't sent and rejected.
-    pub fn is_expired_at(&self, now_unix: i64) -> bool {
+    fn is_expired_at(&self, now_unix: i64) -> bool {
         const MARGIN_SECONDS: i64 = 60;
         self.expires_at_unix
             .is_some_and(|expires_at| expires_at <= now_unix + MARGIN_SECONDS)
     }
 
-    pub fn is_expired(&self) -> bool {
+    pub(crate) fn is_expired(&self) -> bool {
         self.is_expired_at(OffsetDateTime::now_utc().unix_timestamp())
     }
 }
@@ -110,7 +108,7 @@ pub struct LauncherSessionBackup {
 }
 
 impl LauncherSessionBackup {
-    pub fn private_settings_path(&self) -> PathBuf {
+    fn private_settings_path(&self) -> PathBuf {
         self.data_dir.join("RiotGamesPrivateSettings.yaml")
     }
 

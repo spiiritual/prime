@@ -104,7 +104,7 @@ pub async fn resolve_session(api: &RiotApi, login: &LoginInput) -> Result<Resolv
 
 /// Whether to ask userinfo: for the PUUID when the token doesn't name its account, or for the
 /// region when none is saved and Riot Geo can't be asked because there is no ID token.
-pub fn needs_player_info(
+fn needs_player_info(
     token_has_subject: bool,
     saved_region: Option<ValorantRegion>,
     session: &AuthSession,
@@ -118,7 +118,7 @@ pub fn needs_player_info(
 
 /// Whether to ask userinfo for the region after all: none is saved, the lookup (Riot Geo) found
 /// none, and userinfo hasn't been asked yet.
-pub fn needs_player_info_after_geo(
+fn needs_player_info_after_geo(
     saved_region: Option<ValorantRegion>,
     player_info_requested: bool,
     looked_up_region: Option<ValorantRegion>,
@@ -128,7 +128,7 @@ pub fn needs_player_info_after_geo(
 
 /// The Riot account an API session acts as. Fails when the session belongs to a different Riot
 /// account than the profile, so nothing is read or written under the wrong profile.
-pub fn api_identity(
+fn api_identity(
     login: &LoginInput,
     player_info: Option<&PlayerInfoResponse>,
     token_subject: Option<&str>,
@@ -159,7 +159,7 @@ pub fn api_identity(
     })
 }
 
-pub async fn resolve_session_shard(
+pub(crate) async fn resolve_session_shard(
     api: &RiotApi,
     session: &AuthSession,
     player_info: Option<&PlayerInfoResponse>,
@@ -180,14 +180,14 @@ pub async fn resolve_session_shard(
         .unwrap_or(fallback)
 }
 
-pub fn shard_from_player_affinities(player_info: &PlayerInfoResponse) -> Option<Shard> {
+fn shard_from_player_affinities(player_info: &PlayerInfoResponse) -> Option<Shard> {
     ["live", "pp", "pvp"]
         .into_iter()
         .filter_map(|key| player_info.affinity.get(key))
         .find_map(|value| Shard::from_live_affinity(value))
 }
 
-pub async fn resolve_session_region(
+async fn resolve_session_region(
     api: &RiotApi,
     session: &AuthSession,
     player_info: Option<&PlayerInfoResponse>,
@@ -212,7 +212,7 @@ pub async fn resolve_session_region(
         .ok_or_else(|| "Riot Geo did not return a supported VALORANT region".to_string())
 }
 
-pub fn region_from_player_affinities(player_info: &PlayerInfoResponse) -> Option<ValorantRegion> {
+fn region_from_player_affinities(player_info: &PlayerInfoResponse) -> Option<ValorantRegion> {
     ["live", "pp", "pvp"]
         .into_iter()
         .filter_map(|key| player_info.affinity.get(key))
@@ -255,7 +255,7 @@ pub fn has_saved_login(login: &LoginInput) -> bool {
         .is_some_and(|backup| backup.is_ready())
 }
 
-pub async fn active_api_session(api: &RiotApi, login: &LoginInput) -> Result<ApiSession, String> {
+async fn active_api_session(api: &RiotApi, login: &LoginInput) -> Result<ApiSession, String> {
     if let Some(session) = riot_client_session(login).await {
         return Ok(session);
     }
@@ -329,7 +329,7 @@ async fn launcher_api_session(
 }
 
 /// Exchanges a captured backup's remembered Riot Client refresh token for an API session.
-pub async fn reauth_launcher_backup(
+pub(crate) async fn reauth_launcher_backup(
     api: &RiotApi,
     backup: &LauncherSessionBackup,
 ) -> Result<ApiSession, String> {
@@ -397,7 +397,7 @@ fn remember_rejected_refresh_token(refresh_token: &str, error: &str) {
     }
 }
 
-pub async fn entitlement_token(api: &RiotApi, session: &AuthSession) -> Result<String, String> {
+async fn entitlement_token(api: &RiotApi, session: &AuthSession) -> Result<String, String> {
     if let Some(token) = &session.entitlements_token
         && !token.trim().is_empty()
     {

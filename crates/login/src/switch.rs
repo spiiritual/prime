@@ -81,7 +81,7 @@ async fn sync_launcher_session_after_launch(
         .map_err(|error| error.to_string())
 }
 
-pub fn require_launcher_session(
+fn require_launcher_session(
     backup: Option<LauncherSessionBackup>,
 ) -> Result<LauncherSessionBackup, String> {
     let Some(backup) = backup else {

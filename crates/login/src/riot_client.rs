@@ -22,13 +22,13 @@ pub async fn riot_client_signed_in() -> bool {
 /// The session the Riot Client on this PC is using, when it's signed in as `puuid`. Requests for
 /// that account go through it rather than a second session of Prime's own, so Riot sees one
 /// session for the account the game is using.
-pub async fn signed_in_session(puuid: &str) -> Option<AuthSession> {
+pub(crate) async fn signed_in_session(puuid: &str) -> Option<AuthSession> {
     let body = entitlements_token_body().await?;
     entitlements_session(&body, puuid)
 }
 
 /// The session in an `/entitlements/v1/token` response, when its subject is `puuid`.
-pub fn entitlements_session(body: &str, puuid: &str) -> Option<AuthSession> {
+fn entitlements_session(body: &str, puuid: &str) -> Option<AuthSession> {
     #[derive(Deserialize)]
     struct Tokens {
         #[serde(rename = "accessToken")]

@@ -111,7 +111,7 @@ pub enum AuthParseError {
 }
 
 #[derive(Clone, Eq, PartialEq)]
-pub struct RefreshTokenReauth {
+pub(crate) struct RefreshTokenReauth {
     pub tokens: RedirectTokens,
     /// A replacement refresh token, when Riot rotates it during the exchange.
     pub refresh_token: Option<String>,
@@ -130,7 +130,7 @@ impl std::fmt::Debug for RefreshTokenReauth {
 }
 
 /// Exchanges the remembered Riot Client refresh token for fresh access and ID tokens.
-pub async fn refresh_token_reauth(
+pub(crate) async fn refresh_token_reauth(
     api: &RiotApi,
     refresh_token: &str,
 ) -> Result<RefreshTokenReauth, SignInError> {
@@ -158,7 +158,7 @@ pub async fn refresh_token_reauth(
     parse_refresh_token_response(&body)
 }
 
-pub async fn entitlement(
+pub(crate) async fn entitlement(
     api: &RiotApi,
     access_token: &str,
 ) -> Result<EntitlementResponse, SignInError> {
@@ -190,7 +190,7 @@ pub async fn player_info(
         .map_err(SignInError::from)
 }
 
-pub async fn riot_geo(
+pub(crate) async fn riot_geo(
     api: &RiotApi,
     access_token: &str,
     id_token: &str,
