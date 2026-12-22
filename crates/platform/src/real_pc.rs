@@ -7,6 +7,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 static ALLOWED: AtomicBool = AtomicBool::new(false);
 
+/// Tests must never call this: it can't be turned off again and applies to every test in the
+/// process.
 pub fn allow() {
     ALLOWED.store(true, Ordering::Relaxed);
 }

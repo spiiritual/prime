@@ -59,6 +59,11 @@ mod shell;
 mod shop;
 mod tab_loading;
 
+#[test]
+fn the_apps_tests_may_not_touch_the_real_pc() {
+    assert!(!platform::real_pc::allowed());
+}
+
 #[cfg(not(feature = "image-viewer-testing"))]
 #[test]
 fn image_viewer_is_disabled_without_testing_feature() {

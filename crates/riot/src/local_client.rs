@@ -1,7 +1,7 @@
 //! The Riot Client's local API on this PC: the live match score, the names players hide, and who
 //! is signed in.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -85,14 +85,18 @@ fn lockfile_path() -> Option<PathBuf> {
     )
 }
 
+fn read_lockfile() -> Option<LocalApiAuth> {
+    read_lockfile_from(&lockfile_path()?)
+}
+
 /// Every request to the local API starts here, so this is where tests are kept from the Riot
 /// Client running on this PC.
-fn read_lockfile() -> Option<LocalApiAuth> {
+fn read_lockfile_from(path: &Path) -> Option<LocalApiAuth> {
     if !platform::real_pc::allowed() {
         return None;
     }
-    lockfile_path()
-        .and_then(|path| std::fs::read_to_string(path).ok())
+    std::fs::read_to_string(path)
+        .ok()
         .and_then(|contents| parse_lockfile(&contents))
 }
 
@@ -295,6 +299,17 @@ mod tests {
         let auth = parse_lockfile("Riot Client:1:2:secret:https").expect("lockfile");
 
         assert!(!format!("{auth:?}").contains("secret"));
+    }
+
+    #[test]
+    fn the_lockfile_is_not_read_until_main_allows_it() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("lockfile");
+        std::fs::write(&path, "Riot Client:1234:51234:secret:https").expect("write");
+
+        let contents = std::fs::read_to_string(&path).expect("read");
+        assert!(parse_lockfile(&contents).is_some());
+        assert_eq!(read_lockfile_from(&path), None);
     }
 
     fn presences(puuid: &str, private: &serde_json::Value) -> String {
