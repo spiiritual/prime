@@ -1,8 +1,9 @@
 use tempfile::tempdir;
 
 use crate::account::{
-    AccountPenaltyDuration, AccountPenaltyStatus, AccountProfile, CompetitiveRank, Shard,
+    AccountPenaltyDuration, AccountPenaltyStatus, AccountProfile, CompetitiveRank,
 };
+use crate::riot::region::Shard;
 
 use super::*;
 

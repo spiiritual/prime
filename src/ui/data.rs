@@ -1,4 +1,4 @@
-﻿use std::path::PathBuf;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use time::OffsetDateTime;
@@ -6,7 +6,7 @@ use time::format_description::well_known::Rfc3339;
 
 use crate::account::{
     AccountId, AccountPenalty, AccountPenaltyDuration, AccountPenaltyStatus, AccountProfile,
-    AuthSession, CompetitiveRank, LauncherSessionBackup, Shard, ValorantRegion, non_empty_string,
+    AuthSession, CompetitiveRank, LauncherSessionBackup, non_empty_string,
 };
 use crate::image_cache::ImageCache;
 use crate::launch::{
@@ -32,6 +32,7 @@ use crate::riot::models::{
     PlayerMmrResponse, PlayerPenaltiesResponse, StoreBundle, StoreOffer, StorefrontResponse,
     WalletResponse,
 };
+use crate::riot::region::{Shard, ValorantRegion};
 use crate::storage::{AccountRepository, StoredState};
 
 use self::session::ApiIdentity;

@@ -1,9 +1,8 @@
 use super::*;
 use std::path::PathBuf;
 
-use crate::account::{
-    AccountId, AccountProfile, AuthSession, LauncherSessionBackup, Shard, ValorantRegion,
-};
+use crate::account::{AccountId, AccountProfile, AuthSession, LauncherSessionBackup};
+use crate::riot::region::{Shard, ValorantRegion};
 use crate::storage::StoredState;
 use crate::ui::data::session::ApiIdentity;
 

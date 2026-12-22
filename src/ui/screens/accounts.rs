@@ -1383,7 +1383,7 @@ fn rank_color(rank: &CompetitiveRank) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::account::Shard;
+    use crate::riot::region::Shard;
     use crate::ui::data::account_details::Busy;
 
     #[test]

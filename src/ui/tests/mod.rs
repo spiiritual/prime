@@ -38,13 +38,14 @@ use super::{
 };
 use crate::account::{
     AccountId, AccountPenaltyStatus, AccountProfile, AuthSession, CompetitiveRank,
-    LauncherSessionBackup, Shard, ValorantRegion,
+    LauncherSessionBackup,
 };
 use crate::game_settings::{
     GameSettingsProfileMetadata, GameSettingsProfilePurpose, GameSettingsProfileSummary,
 };
 use crate::riot::chat_proxy::{ChatProxy, PresenceStatus};
 use crate::riot::launcher_session::CapturedLauncherSession;
+use crate::riot::region::{Shard, ValorantRegion};
 use crate::storage::{AccountRepository, StoredState};
 
 mod accounts;

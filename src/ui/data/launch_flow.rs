@@ -533,8 +533,9 @@ pub(in crate::ui) mod tests {
 
     use tempfile::tempdir;
 
-    use crate::account::{AccountId, AccountProfile, LauncherSessionBackup, Shard};
+    use crate::account::{AccountId, AccountProfile, LauncherSessionBackup};
     use crate::riot::launcher_session::LauncherSessionError;
+    use crate::riot::region::Shard;
     use crate::storage::{AccountRepository, StoredState};
 
     #[test]

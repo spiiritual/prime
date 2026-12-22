@@ -1,4 +1,4 @@
-use crate::account::{Shard, ValorantRegion};
+use crate::riot::region::{Shard, ValorantRegion};
 
 pub const ENTITLEMENTS_URL: &str = "https://entitlements.auth.riotgames.com/api/token/v1";
 pub const PLAYER_INFO_URL: &str = "https://auth.riotgames.com/userinfo";
