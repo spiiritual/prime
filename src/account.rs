@@ -6,6 +6,7 @@ use thiserror::Error;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::login::input::{AccountSessionError, LoginInput, check_puuid};
 use crate::storage::UnknownFields;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
@@ -518,20 +519,17 @@ impl AccountProfile {
     /// Checks that a Riot login belongs to this profile. A profile without a known PUUID yet
     /// accepts any account.
     pub fn check_puuid(&self, puuid: &str) -> Result<(), AccountSessionError> {
-        let puuid = puuid.trim();
+        check_puuid(self.puuid.as_deref(), puuid)
+    }
 
-        match self
-            .puuid
-            .as_ref()
-            .filter(|existing| !existing.trim().is_empty())
-        {
-            Some(existing) if !existing.eq_ignore_ascii_case(puuid) => {
-                Err(AccountSessionError::PuuidMismatch {
-                    expected: existing.clone(),
-                    actual: puuid.to_string(),
-                })
-            }
-            _ => Ok(()),
+    /// What signing in as this account needs.
+    pub fn login_input(&self) -> LoginInput {
+        LoginInput {
+            puuid: self.puuid.clone(),
+            region: self.region,
+            shard: self.shard,
+            session: self.session.clone(),
+            launcher_session: self.launcher_session.clone(),
         }
     }
 
@@ -572,14 +570,6 @@ pub(crate) fn non_empty_string(value: String) -> Option<String> {
 pub enum AccountValidationError {
     #[error("display name cannot be empty")]
     EmptyDisplayName,
-}
-
-#[derive(Debug, Error, Eq, PartialEq)]
-pub enum AccountSessionError {
-    #[error("captured launcher session did not include a PUUID")]
-    MissingCapturedPuuid,
-    #[error("this Riot login belongs to PUUID `{actual}`, but this profile is `{expected}`")]
-    PuuidMismatch { expected: String, actual: String },
 }
 
 #[cfg(test)]
@@ -742,6 +732,36 @@ mod tests {
             }
         );
         assert!(account.launcher_session.is_none());
+    }
+
+    #[test]
+    fn login_input_carries_the_accounts_login() {
+        let mut account = AccountProfile::new("Main", Shard::Na).expect("account");
+        account.puuid = Some("puuid-a".to_string());
+        account.region = Some(ValorantRegion::Eu);
+        account.shard = Shard::Eu;
+        account.session = Some(AuthSession::new(
+            "access",
+            None,
+            None,
+            "Bearer",
+            Some(3600),
+            100,
+        ));
+        account.launcher_session = Some(LauncherSessionBackup {
+            data_dir: PathBuf::from("backup"),
+            captured_at_unix: 100,
+            puuid: "puuid-a".to_string(),
+            unknown: Default::default(),
+        });
+
+        let login = account.login_input();
+
+        assert_eq!(login.puuid, account.puuid);
+        assert_eq!(login.region, account.region);
+        assert_eq!(login.shard, account.shard);
+        assert_eq!(login.session, account.session);
+        assert_eq!(login.launcher_session, account.launcher_session);
     }
 
     #[test]

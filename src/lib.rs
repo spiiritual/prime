@@ -8,6 +8,7 @@ pub mod image_cache;
 pub mod launch;
 pub mod log_export;
 pub mod logging;
+pub mod login;
 pub mod raw_mouse;
 pub mod real_pc;
 pub mod riot;

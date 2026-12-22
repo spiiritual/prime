@@ -501,7 +501,8 @@ async fn check_account_availability(
 ) -> (AccountActivityCheck, Option<RefreshedApiContext>) {
     let account_id = account.id;
     let mut refreshed = None;
-    let availability = match resolve_credentials(api, &account, client_version).await {
+    let availability = match resolve_credentials(api, &account.login_input(), client_version).await
+    {
         Ok(resolved) => {
             let availability = match resolved.region {
                 Some(region) => {
@@ -625,7 +626,7 @@ async fn fetch_account_rank(
 ) {
     let account_id = account.id;
     let failed_activity = check_activity.then(AccountAvailability::activity_check_failed);
-    let resolved = match resolve_credentials(api, &account, client_version).await {
+    let resolved = match resolve_credentials(api, &account.login_input(), client_version).await {
         Ok(resolved) => resolved,
         Err(error) => return (account_id, Err(error), failed_activity, None),
     };
@@ -692,7 +693,7 @@ pub(in crate::ui) async fn fetch_profile_identity(
     account: AccountProfile,
 ) -> Result<RefreshedProfileIdentity, String> {
     let api = RiotApi::shared().map_err(|error| error.to_string())?;
-    let api_session = refreshed_api_session(&api, &account).await?;
+    let api_session = refreshed_api_session(&api, &account.login_input()).await?;
     let session = api_session.session;
     let player_info = api
         .player_info(&session.access_token)

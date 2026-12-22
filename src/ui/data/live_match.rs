@@ -193,13 +193,14 @@ pub(in crate::ui) async fn fetch_live_match(
 ) -> Result<LiveMatchResult, LiveMatchError> {
     let request = |error: RiotApiError| LiveMatchError::Request(error.to_string());
     let api = RiotApi::shared().map_err(request)?;
-    if !has_saved_login(&account) {
+    let login = account.login_input();
+    if !has_saved_login(&login) {
         return Err(LiveMatchError::SignIn(
             "it has no captured login or saved Riot token".to_string(),
         ));
     }
     // A failed sign-in may be a network drop or a Riot outage, so the next poll tries again.
-    let resolved = resolve_credentials(&api, &account, client_version)
+    let resolved = resolve_credentials(&api, &login, client_version)
         .await
         .map_err(LiveMatchError::Request)?;
     let region = resolved.region.ok_or_else(|| {

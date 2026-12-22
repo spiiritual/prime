@@ -1,5 +1,7 @@
 use super::*;
 
+use crate::login::input::LoginInput;
+
 use super::launch_flow::{
     region_from_player_affinities, resolve_session_region, resolve_session_shard,
 };
@@ -15,7 +17,7 @@ pub(in crate::ui) struct ApiIdentity {
 
 pub(in crate::ui) async fn resolve_credentials(
     api: &RiotApi,
-    account: &AccountProfile,
+    account: &LoginInput,
     client_version: String,
 ) -> Result<ResolvedApiCredentials, String> {
     let ResolvedSession {
@@ -53,7 +55,7 @@ pub(in crate::ui) async fn resolve_credentials(
 /// entitlements token that only game API requests need.
 pub(in crate::ui) async fn resolve_session(
     api: &RiotApi,
-    account: &AccountProfile,
+    account: &LoginInput,
 ) -> Result<ResolvedSession, String> {
     let api_session = active_api_session(api, account).await?;
     let session = api_session.session;
@@ -130,7 +132,7 @@ pub(in crate::ui) fn needs_player_info_after_geo(
 /// The Riot account an API session acts as. Fails when the session belongs to a different Riot
 /// account than the profile, so nothing is read or written under the wrong profile.
 pub(in crate::ui) fn api_identity(
-    account: &AccountProfile,
+    account: &LoginInput,
     player_info: Option<&PlayerInfoResponse>,
     token_subject: Option<&str>,
     shard: Shard,
@@ -185,7 +187,7 @@ pub(in crate::ui) struct ApiSession {
 
 /// Whether the account has a login Prime could sign in with: an unexpired token of its own, or
 /// a complete captured launcher session.
-pub(in crate::ui) fn has_saved_login(account: &AccountProfile) -> bool {
+pub(in crate::ui) fn has_saved_login(account: &LoginInput) -> bool {
     account.session.as_ref().is_some_and(|session| {
         !session.is_expired()
             && crate::riot::auth::jwt_subject(&session.access_token)
@@ -198,7 +200,7 @@ pub(in crate::ui) fn has_saved_login(account: &AccountProfile) -> bool {
 
 pub(in crate::ui) async fn active_api_session(
     api: &RiotApi,
-    account: &AccountProfile,
+    account: &LoginInput,
 ) -> Result<ApiSession, String> {
     if let Some(session) = riot_client_session(account).await {
         return Ok(session);
@@ -228,7 +230,7 @@ pub(in crate::ui) async fn active_api_session(
 
 pub(in crate::ui) async fn refreshed_api_session(
     api: &RiotApi,
-    account: &AccountProfile,
+    account: &LoginInput,
 ) -> Result<ApiSession, String> {
     if let Some(session) = riot_client_session(account).await {
         return Ok(session);
@@ -243,7 +245,7 @@ pub(in crate::ui) async fn refreshed_api_session(
 /// The Riot Client's own session when it's signed in on this PC as this account, so Prime doesn't
 /// refresh a second session alongside the game's. Riot asking for Riot Mobile verification
 /// before ranked lined up with Prime polling through a second session.
-async fn riot_client_session(account: &AccountProfile) -> Option<ApiSession> {
+async fn riot_client_session(account: &LoginInput) -> Option<ApiSession> {
     let puuid = account.puuid.as_deref().or_else(|| {
         account
             .launcher_session
@@ -360,7 +362,7 @@ pub(in crate::ui) async fn entitlement_token(
 #[cfg(test)]
 pub(in crate::ui) mod tests {
     use super::*;
-    use crate::account::{AccountProfile, AuthSession, Shard, ValorantRegion};
+    use crate::account::{AuthSession, Shard, ValorantRegion};
 
     pub(in crate::ui) fn redirect_url_for_subject(subject: &str) -> String {
         use base64::Engine;
@@ -383,8 +385,10 @@ pub(in crate::ui) mod tests {
 
     #[test]
     fn api_identity_refuses_a_session_for_another_riot_account() {
-        let mut account = AccountProfile::new("Main", Shard::Na).expect("account");
-        account.puuid = Some("puuid-a".to_string());
+        let account = LoginInput {
+            puuid: Some("puuid-a".to_string()),
+            ..Default::default()
+        };
 
         let error = api_identity(&account, Some(&player_info("puuid-b")), None, Shard::Na)
             .expect_err("another account");
@@ -394,8 +398,10 @@ pub(in crate::ui) mod tests {
 
     #[test]
     fn api_identity_uses_the_signed_in_riot_account() {
-        let mut account = AccountProfile::new("Main", Shard::Na).expect("account");
-        account.puuid = Some("puuid-a".to_string());
+        let account = LoginInput {
+            puuid: Some("puuid-a".to_string()),
+            ..Default::default()
+        };
 
         let identity = api_identity(&account, Some(&player_info("puuid-a")), None, Shard::Eu)
             .expect("identity");
@@ -407,8 +413,10 @@ pub(in crate::ui) mod tests {
 
     #[test]
     fn api_identity_falls_back_to_the_saved_puuid_without_player_info() {
-        let mut account = AccountProfile::new("Main", Shard::Na).expect("account");
-        account.puuid = Some("puuid-a".to_string());
+        let account = LoginInput {
+            puuid: Some("puuid-a".to_string()),
+            ..Default::default()
+        };
 
         let identity = api_identity(&account, None, None, Shard::Na).expect("identity");
 
@@ -419,7 +427,7 @@ pub(in crate::ui) mod tests {
     #[test]
     fn api_identity_takes_the_puuid_from_the_token_subject() {
         // No saved PUUID and no launcher backup, so only the subject can supply it.
-        let account = AccountProfile::new("Main", Shard::Na).expect("account");
+        let account = LoginInput::default();
 
         let identity = api_identity(&account, None, Some("puuid-a"), Shard::Na).expect("identity");
 
@@ -489,16 +497,20 @@ pub(in crate::ui) mod tests {
 
     #[test]
     fn api_identity_refuses_a_token_for_another_riot_account() {
-        let mut account = AccountProfile::new("Main", Shard::Na).expect("account");
-        account.puuid = Some("puuid-a".to_string());
+        let account = LoginInput {
+            puuid: Some("puuid-a".to_string()),
+            ..Default::default()
+        };
 
         assert!(api_identity(&account, None, Some("puuid-b"), Shard::Na).is_err());
     }
 
     #[test]
     fn api_identity_without_a_token_subject_uses_the_saved_puuid() {
-        let mut account = AccountProfile::new("Main", Shard::Na).expect("account");
-        account.puuid = Some("puuid-a".to_string());
+        let account = LoginInput {
+            puuid: Some("puuid-a".to_string()),
+            ..Default::default()
+        };
 
         let identity = api_identity(&account, None, None, Shard::Na).expect("identity");
 
@@ -509,9 +521,11 @@ pub(in crate::ui) mod tests {
     fn a_stored_token_for_another_riot_account_is_not_used() {
         let tokens = crate::riot::auth::parse_redirect_tokens(&redirect_url_for_subject("puuid-b"))
             .expect("tokens");
-        let mut account = AccountProfile::new("Main", Shard::Na).expect("account");
-        account.puuid = Some("puuid-a".to_string());
-        account.session = Some(tokens.into_session());
+        let account = LoginInput {
+            puuid: Some("puuid-a".to_string()),
+            session: Some(tokens.into_session()),
+            ..Default::default()
+        };
         let api = crate::riot::client::RiotApi::new().expect("api");
 
         let result = iced::futures::executor::block_on(super::active_api_session(&api, &account));

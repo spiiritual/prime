@@ -255,13 +255,15 @@ async fn resolve_settings_context(
     // Player preferences need neither the client version nor an entitlements token.
     // resolve_session checks that the session belongs to this account, since settings are read
     // and written through it.
-    let resolved = resolve_session(api, account).await.map_err(|error| {
-        if error.contains("needs an imported Riot token or a captured launcher session") {
-            "Account needs a captured launcher session or imported Riot token".to_string()
-        } else {
-            error
-        }
-    })?;
+    let resolved = resolve_session(api, &account.login_input())
+        .await
+        .map_err(|error| {
+            if error.contains("needs an imported Riot token or a captured launcher session") {
+                "Account needs a captured launcher session or imported Riot token".to_string()
+            } else {
+                error
+            }
+        })?;
     let region = resolved
         .region
         .ok_or_else(|| "Could not resolve Riot player preferences region".to_string())?;

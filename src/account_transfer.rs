@@ -8,7 +8,8 @@ use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::account::{AccountId, AccountProfile, AccountSessionError, LauncherSessionBackup};
+use crate::account::{AccountId, AccountProfile, LauncherSessionBackup};
+use crate::login::input::AccountSessionError;
 use crate::riot::launcher_session::{
     PRIVATE_SETTINGS_FILE, private_settings_refresh_token, private_settings_signed_in_puuid,
 };

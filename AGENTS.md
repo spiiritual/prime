@@ -170,6 +170,8 @@ Dependencies run one way: `src/riot` → `src/ui/data` → `src/ui/app.rs` → v
 - `src/riot/`: Riot HTTP client, endpoints, response models, the public content API (`content.rs`),
   redirect-token parsing (`auth.rs`), launcher session capture and restore (`launcher_session/`), and
   the chat proxy for the invisible status (`chat_proxy/`).
+- `src/login/`: signing in as a Riot account. `input.rs` has `LoginInput`, what sign-in needs from an
+  account (`AccountProfile::login_input`), and the PUUID check. It never depends on account profiles.
 - `src/ui/data/`: async loaders and view models for Shop, Loadout, Battle Pass, account details, the
   launch flow, images and settings profiles.
 - `src/ui/app.rs`: how `PrimeApp` handles each `Message`. `src/ui/mod.rs` holds the state, `Message` and

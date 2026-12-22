@@ -869,9 +869,10 @@ pub(in crate::ui) async fn fetch_loadout(
     image_cache: ImageCache,
 ) -> Result<LoadoutResult, String> {
     let api = RiotApi::shared().map_err(|error| error.to_string())?;
+    let login = account.login_input();
     // Signing in doesn't need the catalogs, so both run at once.
     let (resolved, metadata) = iced::futures::join!(
-        resolve_credentials(&api, &account, client_version),
+        resolve_credentials(&api, &login, client_version),
         fetch_loadout_metadata()
     );
     let resolved = resolved?;
