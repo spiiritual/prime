@@ -179,4 +179,24 @@ mod tests {
         }
         assert_eq!(level_for("riot_other::module"), Level::Warn);
     }
+
+    #[test]
+    fn every_crate_folder_is_a_prime_crate() {
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("crates folder");
+        let names: Vec<String> = fs::read_dir(crates)
+            .expect("read crates folder")
+            .map(|entry| entry.expect("crates folder entry"))
+            .filter(|entry| entry.path().join("Cargo.toml").is_file())
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert!(!names.is_empty(), "no crates found in {}", crates.display());
+        for name in names {
+            assert!(
+                PRIME_CRATES.contains(&name.as_str()),
+                "add \"{name}\" to PRIME_CRATES in logging.rs, or its info logs are dropped"
+            );
+        }
+    }
 }

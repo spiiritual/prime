@@ -183,8 +183,9 @@ root package `prime` is the app, and the others live in `crates/`.
 version and dependency versions are set once, in the root `Cargo.toml` (`[workspace.package]` and
 `[workspace.dependencies]`); crates inherit them, set `publish = false` and list only the
 dependencies and `windows-sys` features they use. A crate's folder and package names must match,
-since CI and `release.ps1` go by the folder. Helpers that only another crate's tests need are
-behind a `test-support` feature, enabled only in `[dev-dependencies]`.
+since CI and `release.ps1` go by the folder. A new crate must also be added to `PRIME_CRATES` in
+`logging.rs`, or its info logs are dropped. Helpers that only another crate's tests need are behind
+a `test-support` feature, enabled only in `[dev-dependencies]`.
 
 `crates/platform/src/`: `files.rs` (synced writes and atomic replace), `http_error.rs` (request
 errors with URL secrets redacted), `image_cache.rs`, `logging.rs`, `log_export.rs`, `updater.rs`,
