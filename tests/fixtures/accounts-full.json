@@ -45,13 +45,15 @@
         "id_token": null,
         "entitlements_token": null,
         "token_type": "Bearer",
-        "expires_at_unix": null
+        "expires_at_unix": null,
+        "session_from_a_newer_prime": "kept"
       },
       "launcher_session": null,
       "competitive_rank": null,
       "account_level": null,
       "region": "eu",
-      "player_card_id": null
+      "player_card_id": null,
+      "account_from_a_newer_prime": "kept"
     }
   ],
   "selected_account": "00000000-0000-4000-8000-000000000002",
@@ -80,7 +82,8 @@
       "bursts": 7,
       "avg_reaction_ms": null,
       "duration_ms": 45000,
-      "finished_at_unix": 1790000002
+      "finished_at_unix": 1790000002,
+      "run_from_a_newer_prime": "kept"
     },
     "best_normal": {
       "score": 60,
@@ -90,7 +93,8 @@
       "duration_ms": 50000,
       "sensitivity": 0.5,
       "dpi": 800,
-      "finished_at_unix": 1790000003
+      "finished_at_unix": 1790000003,
+      "run_from_a_newer_prime": "kept"
     },
     "difficulty": "hard",
     "sensitivity_mode": "windows",

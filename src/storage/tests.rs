@@ -410,6 +410,28 @@ fn a_full_accounts_file_saves_unchanged() {
     fs::write(&original, fixture).expect("fixture");
     let state = AccountRepository::new(&original).load().expect("load");
 
+    // A field renamed or dropped while skipped at its default would still save unchanged, kept
+    // as an unknown one, so each struct must have read everything but its made-up field.
+    let holds = |unknown: &UnknownFields, key: &str| {
+        assert_eq!(unknown.0.keys().collect::<Vec<_>>(), [key]);
+    };
+    holds(&state.unknown, "state_from_a_newer_prime");
+    for account in &state.accounts {
+        holds(&account.unknown, "account_from_a_newer_prime");
+        let session = account.session.as_ref().expect("session");
+        holds(&session.unknown, "session_from_a_newer_prime");
+    }
+    let backup = state.accounts[0].launcher_session.as_ref().expect("backup");
+    holds(&backup.unknown, "backup_from_a_newer_prime");
+    let rank = state.accounts[0].competitive_rank.as_ref().expect("rank");
+    holds(&rank.unknown, "rank_from_a_newer_prime");
+    let trainer = &state.aim_trainer;
+    holds(&trainer.unknown, "trainer_from_a_newer_prime");
+    for run in [&trainer.best, &trainer.best_easy, &trainer.best_normal] {
+        let run = run.as_ref().expect("best run");
+        holds(&run.unknown, "run_from_a_newer_prime");
+    }
+
     let saved = dir.path().join("saved.json");
     AccountRepository::new(&saved).save(&state).expect("save");
 

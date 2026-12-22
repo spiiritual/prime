@@ -8,6 +8,7 @@ use crate::account::{
     non_empty_string,
 };
 use crate::image_cache::ImageCache;
+use crate::login::session::ApiIdentity;
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::riot::client::{ApiCredentials, RiotApi};
 use crate::riot::content::{
@@ -22,8 +23,6 @@ use crate::riot::models::{
 };
 use crate::riot::region::ValorantRegion;
 use crate::storage::StoredState;
-
-use crate::login::session::ApiIdentity;
 
 pub(super) mod account_details;
 pub(super) mod game_settings;
