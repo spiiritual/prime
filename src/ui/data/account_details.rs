@@ -712,10 +712,11 @@ pub(in crate::ui) async fn fetch_profile_identity(
 
 #[cfg(test)]
 mod tests {
+    use riot::models::{PlayerMmrResponse, PlayerPenaltiesResponse};
+
     use super::*;
 
     use crate::account::{AccountPenalty, AccountPenaltyDuration, AccountPenaltyStatus};
-    use riot::models::{PlayerMmrResponse, PlayerPenaltiesResponse};
 
     #[test]
     fn account_activity_classification_uses_priority_order() {

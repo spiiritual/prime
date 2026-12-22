@@ -48,9 +48,9 @@ impl ScoreUnavailable {
 
 /// The port and password from the Riot Client's lockfile. Read for each request, never saved.
 #[derive(Clone, Eq, PartialEq)]
-pub struct LocalApiAuth {
-    pub port: u16,
-    pub password: String,
+struct LocalApiAuth {
+    port: u16,
+    password: String,
 }
 
 impl std::fmt::Debug for LocalApiAuth {
@@ -63,7 +63,7 @@ impl std::fmt::Debug for LocalApiAuth {
 }
 
 /// Reads `name:pid:port:password:protocol`.
-pub fn parse_lockfile(contents: &str) -> Option<LocalApiAuth> {
+fn parse_lockfile(contents: &str) -> Option<LocalApiAuth> {
     let parts: Vec<&str> = contents.trim().split(':').collect();
     let [_, _, port, password, _] = parts.as_slice() else {
         return None;

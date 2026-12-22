@@ -1,7 +1,6 @@
-use riot::content::Flex;
 use riot::content::{
     AccessoryCatalog, ContractCatalog, ContractChapter, ContractContent, ContractLevel,
-    ContractReward, Currency, CurrencyCatalog, PlayerCard, SkinCatalog, ValorantContract,
+    ContractReward, Currency, CurrencyCatalog, Flex, PlayerCard, SkinCatalog, ValorantContract,
     WeaponCatalog,
 };
 use riot::models::{ContractsResponse, GameContentResponse, PlayerLoadoutResponse};

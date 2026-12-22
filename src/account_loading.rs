@@ -68,12 +68,12 @@ pub(crate) mod tests {
     use std::fs;
     use std::path::Path;
 
+    use riot::region::Shard;
     use tempfile::tempdir;
 
     use super::*;
     use crate::account::AccountProfile;
     use crate::login::{AccountId, LauncherSessionBackup};
-    use riot::region::Shard;
 
     #[test]
     fn loading_accounts_removes_unreferenced_backup_slots() {

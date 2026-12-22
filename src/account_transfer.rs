@@ -523,10 +523,10 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
+    use riot::region::Shard;
     use tempfile::tempdir;
 
     use crate::login::{AuthSession, LauncherSessionBackup};
-    use riot::region::Shard;
 
     use super::*;
 
