@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::storage::UnknownFields;
+use platform::UnknownFields;
 
 /// VALORANT turns this many degrees per mouse count at sensitivity 1.
 pub const DEGREES_PER_COUNT: f64 = 0.07;

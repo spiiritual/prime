@@ -254,7 +254,7 @@ pub enum ImageCacheError {
 
 /// Writes through a temporary file so an interrupted write never leaves a truncated image that
 /// later loads would treat as already cached.
-pub(crate) fn write_cache_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub fn write_cache_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
     // Images download at the same time, so each write gets its own partial file.
     static NEXT_PARTIAL: AtomicU64 = AtomicU64::new(0);
 
@@ -318,8 +318,8 @@ mod tests {
         assert_eq!(fit_within(&png(200, 100), 256), None);
     }
 
-    #[test]
-    fn a_cache_hit_records_its_use_only_once_the_last_one_is_a_week_old() {
+    #[tokio::test]
+    async fn a_cache_hit_records_its_use_only_once_the_last_one_is_a_week_old() {
         let dir = tempdir().expect("cache dir");
         let cache = ImageCache::new(dir.path());
         let url = "https://example.com/displayicon.png";
@@ -340,17 +340,19 @@ mod tests {
                 .and_then(|m| m.modified())
                 .expect("mtime")
         };
-        let hit = || {
-            iced::futures::executor::block_on(cache.cache_url("skins", "skin-id", url, None))
+        let hit = async || {
+            cache
+                .cache_url("skins", "skin-id", url, None)
+                .await
                 .expect("hit")
         };
 
         let recent = set_age(1);
-        assert_eq!(hit(), path);
+        assert_eq!(hit().await, path);
         assert_eq!(last_use(), recent);
 
         let old = set_age(8);
-        hit();
+        hit().await;
         assert!(last_use() > old + Duration::from_secs(24 * 60 * 60));
     }
 

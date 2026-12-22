@@ -1,3 +1,4 @@
+use platform::{UnknownFields, non_empty_string};
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use thiserror::Error;
 use time::OffsetDateTime;
@@ -5,7 +6,6 @@ use time::OffsetDateTime;
 use crate::login::input::{AccountSessionError, LoginInput, check_puuid};
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::riot::region::{Shard, ValorantRegion};
-use crate::storage::UnknownFields;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct CompetitiveRank {
@@ -359,16 +359,6 @@ impl AccountProfile {
         self.tag_line = non_empty_string(tag_line.into());
 
         Ok(())
-    }
-}
-
-pub(crate) fn non_empty_string(value: String) -> Option<String> {
-    let trimmed = value.trim();
-
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
     }
 }
 

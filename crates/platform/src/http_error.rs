@@ -2,7 +2,7 @@ use std::error::Error as StdError;
 
 use url::Url;
 
-pub(crate) fn format_reqwest_error(error: &reqwest::Error) -> String {
+pub fn format_reqwest_error(error: &reqwest::Error) -> String {
     let mut parts = Vec::new();
     push_unique(&mut parts, redact_error_text(&error.to_string()));
 

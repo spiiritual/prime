@@ -15,7 +15,7 @@ use thiserror::Error;
 use time::OffsetDateTime;
 
 use crate::login::AccountId;
-use crate::storage::UnknownFields;
+use platform::UnknownFields;
 
 mod summary;
 
@@ -207,7 +207,7 @@ impl GameSettingsProfileRepository {
         let tmp = path.with_extension("json.tmp");
         let contents = serde_json::to_vec_pretty(profile)?;
 
-        crate::storage::write_synced(&tmp, &contents)?;
+        platform::files::write_synced(&tmp, &contents)?;
         fs::rename(&tmp, &path)?;
 
         Ok(path)

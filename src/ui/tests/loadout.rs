@@ -31,7 +31,7 @@ fn player_card_of(app: &PrimeApp, account_id: AccountId) -> Option<&str> {
 fn a_loaded_loadout_saves_the_player_card_of_its_own_account_only() {
     let dir = tempdir().expect("temp dir");
     let (mut app, main, alt) = two_account_app(dir.path());
-    app.image_cache = crate::image_cache::ImageCache::new(dir.path().join("cache"));
+    app.image_cache = platform::image_cache::ImageCache::new(dir.path().join("cache"));
     app.state.accounts[0].puuid = Some("puuid-main".to_string());
     app.state.accounts[1].puuid = Some("puuid-alt".to_string());
     app.loadout_request = Some(crate::ui::ViewRequest {
@@ -97,7 +97,7 @@ fn an_avatar_uses_its_player_card_art_once_cached_and_initials_otherwise() {
 fn opening_a_battle_pass_chapter_downloads_its_art_once() {
     let dir = tempdir().expect("temp dir");
     let mut app = test_app(dir.path());
-    app.image_cache = crate::image_cache::ImageCache::new(dir.path().join("images"));
+    app.image_cache = platform::image_cache::ImageCache::new(dir.path().join("images"));
     app.loadout_summary = Some(LoadoutSummary {
         battle_pass: Some(battle_pass_with_chapters()),
         ..loaded_loadout()

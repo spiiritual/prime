@@ -1,10 +1,12 @@
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use platform::UnknownFields;
+use platform::files::{replace_file_atomically, write_synced};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -48,19 +50,6 @@ pub struct StoredState {
     pub disabled_experiments: BTreeSet<String>,
     #[serde(flatten)]
     pub unknown: UnknownFields,
-}
-
-/// Fields a newer Prime wrote that this build doesn't know, such as a beta's settings. They're
-/// kept and written back as they were, so going back a version loses nothing. `Debug` shows only
-/// their names, since a newer build may keep tokens in them.
-#[derive(Clone, Default, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct UnknownFields(serde_json::Map<String, serde_json::Value>);
-
-impl std::fmt::Debug for UnknownFields {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_set().entries(self.0.keys()).finish()
-    }
 }
 
 /// The experiments in this build, as `(name, Settings label)`. Beta starts with each on and shows
@@ -261,43 +250,6 @@ impl AccountRepository {
             return Err(StorageError::InvalidSelectedAccount(selected));
         }
 
-        Ok(())
-    }
-}
-
-pub(crate) fn write_synced(path: &Path, contents: &[u8]) -> io::Result<()> {
-    let mut file = fs::File::create(path)?;
-    file.write_all(contents)?;
-    file.sync_all()
-}
-
-fn replace_file_atomically(source: &Path, destination: &Path) -> io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::Storage::FileSystem::{
-        MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
-    };
-
-    let source = source
-        .as_os_str()
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect::<Vec<_>>();
-    let destination = destination
-        .as_os_str()
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect::<Vec<_>>();
-    let moved = unsafe {
-        MoveFileExW(
-            source.as_ptr(),
-            destination.as_ptr(),
-            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
-        )
-    };
-
-    if moved == 0 {
-        Err(io::Error::last_os_error())
-    } else {
         Ok(())
     }
 }

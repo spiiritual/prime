@@ -1,14 +1,14 @@
 # prime
 
 Windows desktop account manager for VALORANT, written in Rust (edition 2024) with Iced 0.14. The Cargo
-package and the app are both named `prime`.
+package and the app are both named `prime`, at the root of a Cargo workspace.
 
 ## Commands
 
 ```powershell
 cargo run                                  # run the app
-cargo test                                 # run the tests
-cargo clippy --all-targets                 # lint; keep it clean
+cargo test --workspace                     # run the tests; without --workspace, only the app's
+cargo clippy --workspace --all-targets     # lint; keep it clean
 gh workflow run release.yml -f bump=patch   # release from GitHub Actions (see below)
 gh workflow run release.yml -f channel=beta # a beta, for people who joined beta only
 .\scripts\release.ps1 -UseGeneratedNotes -Publish   # the same release from this PC
@@ -165,10 +165,35 @@ Off by default, so release builds leave it out.
 
 ## Code layout
 
-Dependencies run one way: `src/riot` and `src/launch.rs` → `src/login` → `src/ui/data` →
+The workspace is being split into crates (`docs/superpowers/specs/2026-12-22-crates-design.md`). The
+root package `prime` is the app, and the others live in `crates/`. Only `platform` exists so far;
+the rest of the code is still in `prime`'s `src/`.
+
+| Crate | Holds | May use | Exists |
+|---|---|---|---|
+| `platform` | Windows and file helpers, logs, updates, image cache | none of ours | yes |
+| `riot` | Riot's servers, Riot Client on this PC, chat proxy | `platform` | not yet |
+| `aim` | the aim trainer game and raw mouse input | `platform` | not yet |
+| `login` | everything about logins, no UI | `riot`, `platform` | not yet |
+| `accounts` | account profiles, `accounts.json`, export and import, settings presets | `login`, `riot`, `aim`, `platform` | not yet |
+| `prime` | the app | all of them | yes |
+
+`login`, `riot` and `accounts` never depend on `iced`, so neither does `platform`. The version and
+dependency versions are set once, in the root `Cargo.toml` (`[workspace.package]` and
+`[workspace.dependencies]`); crates inherit them, set `publish = false` and list only the
+dependencies and `windows-sys` features they use. Helpers that only another crate's tests need are
+behind a `test-support` feature, enabled only in `[dev-dependencies]`.
+
+`crates/platform/src/`: `files.rs` (synced writes and atomic replace), `http_error.rs` (request
+errors with URL secrets redacted), `image_cache.rs`, `logging.rs`, `log_export.rs`, `updater.rs`,
+`file_dialog.rs`, `secret_clipboard.rs`, `single_instance.rs`, `real_pc.rs` (the switch only `main`
+turns on; until then `raw_mouse.rs`'s cursor and window calls and every request to the Riot
+Client's local API do nothing), `unknown_fields.rs` (`UnknownFields`) and `lib.rs`
+(`non_empty_string`).
+
+Within `prime`, dependencies run one way: `src/riot` and `src/launch.rs` → `src/login` → `src/ui/data` →
 `src/ui/app.rs` → views. `riot`, `launch.rs` and `login` use no iced, account profiles, storage or
-UI (apart from `UnknownFields` on the types `login` saves in `accounts.json`, and the chat proxy
-writing its certificate with `image_cache`).
+UI.
 
 - `src/riot/`: Riot HTTP client, endpoints, response models, the public content API (`content.rs`),
   JWT claims (`auth.rs`), regions and shards (`region.rs`), the local Riot Client's API
@@ -188,9 +213,7 @@ writing its certificate with `image_cache`).
   `src/ui/components.rs` (shared widgets).
 - Outside the UI: `account.rs`, `account_loading.rs`, `storage.rs`, `launch.rs` (Riot Client
   processes and windows, and starting the chat proxy), `account_transfer.rs`,
-  `game_settings.rs`, `image_cache.rs`, `updater.rs`, `secret_clipboard.rs`, `aim_trainer.rs`,
-  `raw_mouse.rs`, `real_pc.rs` (the switch only `main` turns on; until then `raw_mouse.rs`'s cursor and
-  window calls and every request to the Riot Client's local API do nothing), `logging.rs` and `log_export.rs`.
+  `game_settings.rs`, `aim_trainer.rs` and `raw_mouse.rs`.
 
 Local data: `%APPDATA%\spiiritual\prime\config\` holds `accounts.json`, `launcher-backups\` and
 `settings-profiles\`. Downloaded images go in `%LOCALAPPDATA%\spiiritual\prime\cache\images\`.
@@ -268,7 +291,7 @@ written.
 - Tests that drive `PrimeApp` through messages live in `src/ui/tests/`, one file per area, with shared
   helpers such as `test_app` in `mod.rs`. Tests of one module's functions live with that module: in an
   inline `mod tests` block, or in a sibling `<module>/tests.rs` (`#[cfg(test)] mod tests;`) once they're
-  about half the file. Fixtures for a type live with its tests, `pub(in crate::ui)` when the UI tests use them
+  about half the file. A crate's tests live in that crate. Fixtures for a type live with its tests, `pub(in crate::ui)` when the UI tests use them
   (`pub(crate)` when the module is outside `ui`).
 - `app.update` returns lazy `Task`s. Tests assert on state and `task.units()` and never run a task.
 - Build apps with `test_app(tempdir)`, and point `app.image_cache` at a tempdir when a test could touch

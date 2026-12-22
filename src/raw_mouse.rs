@@ -34,7 +34,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     RegisterClassW, SetCursorPos, WM_CLOSE, WM_DESTROY, WM_INPUT, WNDCLASSW,
 };
 
-use crate::real_pc;
+use platform::real_pc;
 
 const GENERIC_DESKTOP: u16 = 0x01;
 const MOUSE: u16 = 0x02;

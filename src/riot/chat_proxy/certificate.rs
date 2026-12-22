@@ -92,7 +92,7 @@ async fn load_identity_from(
             let _ = path
                 .parent()
                 .map_or(Ok(()), fs::create_dir_all)
-                .and_then(|()| crate::image_cache::write_cache_file(path, &bytes));
+                .and_then(|()| platform::image_cache::write_cache_file(path, &bytes));
             Ok(fresh)
         }
         Err(error) => cached.ok_or(ChatProxyError::Certificate(error)),
@@ -115,7 +115,7 @@ fn identity(bytes: &[u8]) -> Option<native_tls::Identity> {
 }
 
 async fn download() -> Result<Vec<u8>, String> {
-    let failed = |error: reqwest::Error| crate::http_error::format_reqwest_error(&error);
+    let failed = |error: reqwest::Error| platform::http_error::format_reqwest_error(&error);
     let client = reqwest::Client::builder()
         .timeout(DOWNLOAD_TIMEOUT)
         .user_agent(concat!("prime/", env!("CARGO_PKG_VERSION")))

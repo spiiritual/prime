@@ -1,13 +1,12 @@
 use std::path::PathBuf;
 
+use platform::non_empty_string;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::account::{
     AccountPenalty, AccountPenaltyDuration, AccountPenaltyStatus, AccountProfile, CompetitiveRank,
-    non_empty_string,
 };
-use crate::image_cache::ImageCache;
 use crate::login::session::ApiIdentity;
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::riot::client::{ApiCredentials, RiotApi};
@@ -23,6 +22,7 @@ use crate::riot::models::{
 };
 use crate::riot::region::ValorantRegion;
 use crate::storage::StoredState;
+use platform::image_cache::ImageCache;
 
 pub(super) mod account_details;
 pub(super) mod game_settings;

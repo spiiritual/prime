@@ -417,7 +417,7 @@ fn blurred_copy(path: &std::path::Path) -> Option<PathBuf> {
             .write_to(&mut png, image::ImageFormat::Png)
             .ok()?;
         // Written atomically, so an interrupted write can't leave a broken copy behind.
-        crate::image_cache::write_cache_file(&blurred, png.get_ref()).ok()?;
+        platform::image_cache::write_cache_file(&blurred, png.get_ref()).ok()?;
     }
     Some(blurred)
 }

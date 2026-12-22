@@ -76,7 +76,7 @@ fn clearing_the_image_cache_drops_shop_and_loadout_that_point_into_it() {
 fn the_image_cache_is_not_cleared_twice_at_once() {
     let dir = tempdir().expect("temp dir");
     let mut app = test_app(dir.path());
-    app.image_cache = crate::image_cache::ImageCache::new(dir.path().join("images"));
+    app.image_cache = platform::image_cache::ImageCache::new(dir.path().join("images"));
 
     let first = app.update(Message::ClearImageCache);
     let second = app.update(Message::ClearImageCache);

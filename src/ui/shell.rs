@@ -2246,7 +2246,7 @@ fn status_launch_failed_prompt_overlay(failure: &StatusLaunchFailure) -> Element
 }
 
 fn app_update_prompt_overlay<'a>(
-    update: &'a crate::updater::AvailableUpdate,
+    update: &'a platform::updater::AvailableUpdate,
     blocking_work: Option<&'static str>,
 ) -> Element<'a, Message> {
     let mut body = column![];

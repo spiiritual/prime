@@ -112,7 +112,7 @@ mod tests {
     use super::*;
 
     /// Overwrites the real clipboard, so it only runs when asked for:
-    /// `cargo test copies_secret_text -- --ignored`.
+    /// `cargo test -p platform copies_secret_text -- --ignored`.
     #[test]
     #[ignore]
     fn copies_secret_text() {

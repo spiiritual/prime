@@ -88,7 +88,7 @@ fn lockfile_path() -> Option<PathBuf> {
 /// Every request to the local API starts here, so this is where tests are kept from the Riot
 /// Client running on this PC.
 fn read_lockfile() -> Option<LocalApiAuth> {
-    if !crate::real_pc::allowed() {
+    if !platform::real_pc::allowed() {
         return None;
     }
     lockfile_path()
@@ -102,7 +102,7 @@ async fn local_request(
     auth: &LocalApiAuth,
     request: impl FnOnce(&reqwest::Client, &str) -> reqwest::RequestBuilder,
 ) -> Result<String, String> {
-    let failed = |error: reqwest::Error| crate::http_error::format_reqwest_error(&error);
+    let failed = |error: reqwest::Error| platform::http_error::format_reqwest_error(&error);
     // The Riot Client serves its local API with a self-signed certificate, and this client only
     // ever talks to 127.0.0.1. One client for every request, so Live Match polls reuse the
     // connection.
@@ -115,7 +115,7 @@ async fn local_request(
                 .no_proxy()
                 .redirect(reqwest::redirect::Policy::none())
                 .build()
-                .map_err(|error| crate::http_error::format_reqwest_error(&error))
+                .map_err(|error| platform::http_error::format_reqwest_error(&error))
         });
     let client = CLIENT.as_ref().map_err(Clone::clone)?;
     request(client, &format!("https://127.0.0.1:{}", auth.port))

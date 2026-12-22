@@ -428,7 +428,7 @@ fn storage_rows(app: &PrimeApp) -> Vec<Element<'_, Message>> {
 }
 
 fn update_row(app: &PrimeApp) -> Element<'_, Message> {
-    let current = crate::updater::CURRENT_VERSION;
+    let current = platform::updater::CURRENT_VERSION;
 
     // The same card as the single page.
     if app.app_update_status.pending_update().is_some() {

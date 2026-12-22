@@ -16,12 +16,12 @@ use std::time::Duration;
 use iced::widget::operation::AbsoluteOffset;
 use iced::{Size, Subscription, Theme, window};
 
-use crate::image_cache::{CacheUsage, ImageCache};
 use crate::login::AccountId;
 use crate::riot::chat_proxy::{ChatProxy, PresenceStatus};
 use crate::storage::{AccountRepository, StoredState};
-use crate::updater::{AvailableUpdate, UpdateCheckOutcome};
 use aim::{AimMessage, AimTrainerTab};
+use platform::image_cache::{CacheUsage, ImageCache};
+use platform::updater::{AvailableUpdate, UpdateCheckOutcome};
 
 use crate::account_loading::LoadedAccounts;
 use crate::game_settings::GameSettingsProfileMetadata;
@@ -816,7 +816,10 @@ impl AppUpdateStatus {
         match self {
             Self::Checking => "Checking for Prime updates".to_string(),
             Self::UpToDate => {
-                format!("Prime is up to date ({})", crate::updater::CURRENT_VERSION)
+                format!(
+                    "Prime is up to date ({})",
+                    platform::updater::CURRENT_VERSION
+                )
             }
             Self::Available(update) | Self::Dismissed(update) => format!(
                 "Prime {} is available (installed: {})",
@@ -826,7 +829,7 @@ impl AppUpdateStatus {
             Self::Installing => "Preparing to restart and install the update".to_string(),
             Self::NotInstalled => format!(
                 "Prime {} is not an installed build; updates only apply to installed copies",
-                crate::updater::CURRENT_VERSION
+                platform::updater::CURRENT_VERSION
             ),
             Self::CheckFailed(error) => format!("Update check failed: {error}"),
             Self::InstallFailed { error, .. } => format!("Update failed: {error}"),

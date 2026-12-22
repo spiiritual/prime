@@ -2,7 +2,7 @@ use super::*;
 
 fn live_match_app(dir: &Path) -> (PrimeApp, AccountProfile, AccountProfile) {
     let (mut app, main, alt) = two_account_app(dir);
-    app.image_cache = crate::image_cache::ImageCache::new(dir.join("cache"));
+    app.image_cache = platform::image_cache::ImageCache::new(dir.join("cache"));
     app.state.accounts[0].puuid = Some("puuid-main".to_string());
     app.state.accounts[1].puuid = Some("puuid-alt".to_string());
     (app, main, alt)

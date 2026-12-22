@@ -413,7 +413,7 @@ fn a_full_accounts_file_saves_unchanged() {
     // A field renamed or dropped while skipped at its default would still save unchanged, kept
     // as an unknown one, so each struct must have read everything but its made-up field.
     let holds = |unknown: &UnknownFields, key: &str| {
-        assert_eq!(unknown.0.keys().collect::<Vec<_>>(), [key]);
+        assert_eq!(unknown.keys().collect::<Vec<_>>(), [key]);
     };
     holds(&state.unknown, "state_from_a_newer_prime");
     for account in &state.accounts {

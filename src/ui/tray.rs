@@ -63,7 +63,7 @@ fn action_stream() -> impl Stream<Item = TrayAction> {
         // Starting Prime again while it runs opens this window, the same as the tray's Open.
         let relaunch_sender = sender.clone();
         std::thread::spawn(move || {
-            while crate::single_instance::wait_for_show_request() {
+            while platform::single_instance::wait_for_show_request() {
                 if relaunch_sender.send(TrayAction::Open).is_err() {
                     break;
                 }

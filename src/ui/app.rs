@@ -5,7 +5,6 @@ use std::path::Path;
 use crate::account::{AccountPenaltyStatus, AccountProfile, CompetitiveRank};
 use crate::account_loading::load_accounts;
 use crate::account_transfer::{export_account, import_account};
-use crate::image_cache::{CacheUsage, ImageCache};
 use crate::launch::{check_riot_client_window_visible, start_chat_proxy, valorant_is_running};
 use crate::login::capture::{
     finish_account_capture, finish_verified_launcher_session_login, prepare_login_capture,
@@ -17,9 +16,10 @@ use crate::login::files::{
 use crate::login::requests::{RedirectTokens, parse_redirect_tokens};
 use crate::login::switch::{PreviousAccountSync, launch_account};
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
-use crate::secret_clipboard::copy_secret_text;
 use crate::storage::{AccountRepository, StoredState};
-use crate::updater::{UpdateCheckOutcome, check_for_update, download_and_prepare_update};
+use platform::image_cache::{CacheUsage, ImageCache};
+use platform::secret_clipboard::copy_secret_text;
+use platform::updater::{UpdateCheckOutcome, check_for_update, download_and_prepare_update};
 
 use super::aim::{AimMessage, AimPhase, AimTrainerTab};
 use super::data::account_details::{
@@ -142,7 +142,7 @@ impl PrimeApp {
                 dialog_closed_at: None,
                 app_update_status: AppUpdateStatus::Checking,
                 app_update_checked_at: Some(iced::time::Instant::now()),
-                update_channel: crate::updater::current_channel(),
+                update_channel: platform::updater::current_channel(),
                 image_cache_usage: CacheUsage::default(),
                 image_cache_clearing: false,
                 logs_exporting: false,
@@ -2284,7 +2284,7 @@ impl PrimeApp {
                 Task::perform(
                     async move {
                         tokio::task::spawn_blocking(move || {
-                            crate::file_dialog::pick_exe(
+                            platform::file_dialog::pick_exe(
                                 "Find RiotClientServices.exe",
                                 start_dir.as_deref(),
                             )
@@ -2794,7 +2794,7 @@ impl PrimeApp {
             }
             Ok(UpdateCheckOutcome::ChannelEmpty(channel)) => {
                 self.app_update_status = AppUpdateStatus::UpToDate;
-                let name = if channel == crate::updater::BETA_CHANNEL {
+                let name = if channel == platform::updater::BETA_CHANNEL {
                     "beta"
                 } else {
                     "stable"
@@ -2809,7 +2809,7 @@ impl PrimeApp {
                 if user_requested {
                     self.set_status(Status::success(format!(
                         "Prime is up to date ({})",
-                        crate::updater::CURRENT_VERSION
+                        platform::updater::CURRENT_VERSION
                     )));
                 }
             }
@@ -2971,7 +2971,7 @@ impl PrimeApp {
         let system_info = self.system_info();
         Task::perform(
             async move {
-                tokio::task::spawn_blocking(move || crate::log_export::export(&system_info))
+                tokio::task::spawn_blocking(move || platform::log_export::export(&system_info))
                     .await
                     .map_err(|error| error.to_string())?
                     .map_err(|error| error.to_string())
@@ -2998,7 +2998,7 @@ impl PrimeApp {
              Accounts: {}\n\
              WGPU_BACKEND: {}\n\
              WGPU_POWER_PREF: {}\n",
-            crate::updater::CURRENT_VERSION,
+            platform::updater::CURRENT_VERSION,
             self.update_channel
                 .as_deref()
                 .map_or("not installed".to_string(), |channel| format!("{channel} channel")),
@@ -3741,7 +3741,7 @@ impl PrimeApp {
     /// the page too while the build has none.
     pub(super) fn experiments_shown(&self) -> bool {
         !crate::storage::EXPERIMENTS.is_empty()
-            && self.update_channel.as_deref() == Some(crate::updater::BETA_CHANNEL)
+            && self.update_channel.as_deref() == Some(platform::updater::BETA_CHANNEL)
     }
 
     /// Beta starts with every experiment on; testers can switch each off in Settings.

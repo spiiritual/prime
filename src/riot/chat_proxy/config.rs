@@ -69,7 +69,7 @@ pub(super) fn http_client() -> Result<reqwest::Client, String> {
         .user_agent(concat!("prime/", env!("CARGO_PKG_VERSION")))
         .redirect(redirects)
         .build()
-        .map_err(|error| crate::http_error::format_reqwest_error(&error))
+        .map_err(|error| platform::http_error::format_reqwest_error(&error))
 }
 
 fn is_riot_host(host: &str) -> bool {

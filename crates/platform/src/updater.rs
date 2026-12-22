@@ -2,7 +2,7 @@ use std::env;
 
 use thiserror::Error;
 
-use crate::account::non_empty_string;
+use crate::non_empty_string;
 use velopack::locator::{self, LocationContext};
 use velopack::sources::{AutoSource, GithubSource};
 use velopack::{UpdateCheck, UpdateInfo, UpdateManager, UpdateOptions};
@@ -161,9 +161,9 @@ pub enum UpdateError {
     Join(#[from] tokio::task::JoinError),
 }
 
-/// An update to the given version, for tests elsewhere in the crate.
-#[cfg(test)]
-pub(crate) fn sample_update(latest_version: &str) -> AvailableUpdate {
+/// An update to the given version, for tests in other crates.
+#[cfg(any(test, feature = "test-support"))]
+pub fn sample_update(latest_version: &str) -> AvailableUpdate {
     available_update_from_info(
         CURRENT_VERSION.to_string(),
         Box::new(UpdateInfo {

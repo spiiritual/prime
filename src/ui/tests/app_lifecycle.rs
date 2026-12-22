@@ -56,7 +56,7 @@ fn an_update_asks_before_restarting_drops_riot_client_chat() {
     let dir = tempdir().expect("temp dir");
     let mut app = app_with_chat_through_prime(dir.path());
     app.app_update_status =
-        crate::ui::AppUpdateStatus::Available(crate::updater::sample_update("9.9.9"));
+        crate::ui::AppUpdateStatus::Available(platform::updater::sample_update("9.9.9"));
 
     let task = app.update(Message::DownloadAppUpdate);
 
@@ -78,7 +78,7 @@ fn an_update_does_not_download_while_a_launch_runs() {
     let dir = tempdir().expect("temp dir");
     let mut app = test_app(dir.path());
     app.app_update_status =
-        crate::ui::AppUpdateStatus::Available(crate::updater::sample_update("9.9.9"));
+        crate::ui::AppUpdateStatus::Available(platform::updater::sample_update("9.9.9"));
     app.launching_account = Some(AccountId::new());
 
     let task = app.update(Message::DownloadAppUpdate);
@@ -109,7 +109,7 @@ fn bringing_the_window_back_checks_for_updates_unless_one_was_dismissed() {
     ));
 
     app.app_update_status =
-        crate::ui::AppUpdateStatus::Dismissed(crate::updater::sample_update("9.9.9"));
+        crate::ui::AppUpdateStatus::Dismissed(platform::updater::sample_update("9.9.9"));
     app.app_update_checked_at = None;
     let _ = app.update(Message::Tray(crate::ui::tray::TrayAction::Open));
     assert!(matches!(
@@ -124,14 +124,18 @@ fn switching_update_channel_checks_that_channel_unless_busy() {
     let mut app = test_app(dir.path());
     app.app_update_status = crate::ui::AppUpdateStatus::UpToDate;
 
-    let task = app.update(Message::SwitchUpdateChannel(crate::updater::BETA_CHANNEL));
+    let task = app.update(Message::SwitchUpdateChannel(
+        platform::updater::BETA_CHANNEL,
+    ));
     assert!(task.units() > 0, "checks");
     assert!(matches!(
         app.app_update_status,
         crate::ui::AppUpdateStatus::Checking
     ));
 
-    let task = app.update(Message::SwitchUpdateChannel(crate::updater::BETA_CHANNEL));
+    let task = app.update(Message::SwitchUpdateChannel(
+        platform::updater::BETA_CHANNEL,
+    ));
     assert_eq!(task.units(), 0, "one check at a time");
 }
 
@@ -154,7 +158,7 @@ fn bringing_the_window_back_soon_after_a_check_does_not_check_again() {
 fn downloading_update_app(dir: &Path) -> PrimeApp {
     let mut app = test_app(dir);
     app.app_update_status =
-        crate::ui::AppUpdateStatus::Downloading(crate::updater::sample_update("9.9.9"));
+        crate::ui::AppUpdateStatus::Downloading(platform::updater::sample_update("9.9.9"));
     app
 }
 
@@ -202,7 +206,7 @@ fn development_builds_do_not_report_update_checks_as_failed() {
 
     let _ = app.update(Message::AppUpdateChecked {
         user_requested: true,
-        result: Ok(crate::updater::UpdateCheckOutcome::NotInstalled),
+        result: Ok(platform::updater::UpdateCheckOutcome::NotInstalled),
     });
 
     assert!(!app.status.text.contains("failed"), "{}", app.status.text);
@@ -313,8 +317,8 @@ fn a_background_update_check_leaves_the_status_alone() {
 
     let _ = app.update(Message::AppUpdateChecked {
         user_requested: false,
-        result: Ok(crate::updater::UpdateCheckOutcome::Available(
-            crate::updater::sample_update("9.9.9"),
+        result: Ok(platform::updater::UpdateCheckOutcome::Available(
+            platform::updater::sample_update("9.9.9"),
         )),
     });
 
@@ -566,7 +570,7 @@ fn a_failed_update_download_can_be_tried_again() {
 fn opening_settings_refreshes_the_image_cache_size() {
     let dir = tempdir().expect("temp dir");
     let mut app = test_app(dir.path());
-    app.image_cache = crate::image_cache::ImageCache::new(dir.path().join("images"));
+    app.image_cache = platform::image_cache::ImageCache::new(dir.path().join("images"));
 
     let task = app.update(Message::TabSelected(crate::ui::Tab::Settings));
 

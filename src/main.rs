@@ -17,12 +17,12 @@ fn main() -> iced::Result {
     let mut velopack = velopack::VelopackApp::build();
     velopack.run();
 
-    if !prime::single_instance::claim() {
+    if !platform::single_instance::claim() {
         return Ok(());
     }
-    prime::logging::init();
-    prime::real_pc::allow();
-    log::info!("Real PC access allowed: {}", prime::real_pc::allowed());
+    platform::logging::init();
+    platform::real_pc::allow();
+    log::info!("Real PC access allowed: {}", platform::real_pc::allowed());
     let result = prime::ui::run();
     log::info!("Prime exited: {result:?}");
     // Windows may keep a cursor clip after exit, so every clean exit frees it.

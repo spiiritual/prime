@@ -9,7 +9,7 @@ use crate::ui::data::live_match::{LIVE_MATCH_WEAPON_GROUPS, shown_weapons, weapo
 use crate::ui::shell::popover_style;
 use crate::ui::theme::{self, Icon, button, text};
 use crate::ui::{AppUpdateStatus, Message, PrimeApp};
-use crate::updater::{BETA_CHANNEL, STABLE_CHANNEL};
+use platform::updater::{BETA_CHANNEL, STABLE_CHANNEL};
 
 pub(super) const ERROR_TEXT: Color = iced::color!(0xFF8A94);
 const WEAPON_SLOT_HEIGHT: f32 = 36.0;
@@ -318,7 +318,7 @@ pub(super) fn short_path(path: &Path) -> String {
 }
 
 pub(super) fn update_controls(app: &PrimeApp) -> Element<'_, Message> {
-    let current = crate::updater::CURRENT_VERSION;
+    let current = platform::updater::CURRENT_VERSION;
 
     if let Some(update) = app.app_update_status.pending_update() {
         let blocking_work = app.work_blocking_update();

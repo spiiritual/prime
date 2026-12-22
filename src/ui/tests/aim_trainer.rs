@@ -25,7 +25,7 @@ fn stable_runs_use_the_saved_aim_modes() {
 
     let dir = tempdir().expect("temp dir");
     let mut app = aim_app(dir.path());
-    app.update_channel = Some(crate::updater::STABLE_CHANNEL.to_string());
+    app.update_channel = Some(platform::updater::STABLE_CHANNEL.to_string());
     let _ = app.update(aim(AimMessage::SensitivityModeChanged(
         SensitivityMode::Windows,
     )));

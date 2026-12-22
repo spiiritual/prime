@@ -432,7 +432,7 @@ pub enum RiotApiError {
     Header(#[from] reqwest::header::InvalidHeaderValue),
     #[error(
         "Riot API HTTP error: {}",
-        crate::http_error::format_reqwest_error(.0)
+        platform::http_error::format_reqwest_error(.0)
     )]
     Http(#[from] reqwest::Error),
     #[error("could not set up the Riot HTTP client: {0}")]
