@@ -3240,7 +3240,7 @@ impl PrimeApp {
         )
     }
 
-    pub(crate) fn image_cache_size_task(&self) -> Task<Message> {
+    fn image_cache_size_task(&self) -> Task<Message> {
         let cache = self.image_cache.clone();
 
         Task::perform(
@@ -3294,7 +3294,7 @@ impl PrimeApp {
         )
     }
 
-    pub(crate) fn restore_active_tab_scroll_task(&self) -> Task<Message> {
+    fn restore_active_tab_scroll_task(&self) -> Task<Message> {
         operation::scroll_to(
             MAIN_PANEL_SCROLLABLE_ID,
             self.tab_scroll_offsets.get(self.active_tab),
