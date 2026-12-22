@@ -160,6 +160,11 @@ function Get-LockPackageVersion {
     $packageMatches = [regex]::Matches($text, '(?ms)^\[\[package\]\]\r?\n(?<body>.*?)(?=^\[\[package\]\]|\z)')
     foreach ($packageMatch in $packageMatches) {
         $block = $packageMatch.Value
+        # A dependency from a registry or git can share a workspace member's name.
+        if ($block -match '(?m)^source\s*=') {
+            continue
+        }
+
         $nameMatch = [regex]::Match($block, '(?m)^name\s*=\s*"(?<name>[^"]+)"')
         if (-not $nameMatch.Success -or $nameMatch.Groups["name"].Value -ne $PackageName) {
             continue
@@ -174,6 +179,23 @@ function Get-LockPackageVersion {
     }
 
     return $null
+}
+
+# The workspace members, "prime" and each folder in crates/, that Cargo.lock doesn't have at $Version.
+function Get-StaleLockPackages {
+    param(
+        [Parameter(Mandatory = $true)] [string] $Root,
+        [Parameter(Mandatory = $true)] [string] $Version
+    )
+
+    $cargoLockPath = Join-Path $Root "Cargo.lock"
+    $members = @("prime") + @(Get-ChildItem -LiteralPath (Join-Path $Root "crates") -Directory | ForEach-Object Name)
+    foreach ($member in $members) {
+        $lockVersion = Get-LockPackageVersion $cargoLockPath $member
+        if ($lockVersion -ne $Version) {
+            "$member '$lockVersion'"
+        }
+    }
 }
 
 function ConvertTo-NextVersion {
@@ -304,7 +326,6 @@ if ($Publish -and (-not $ReleaseNotes) -and (-not $ReleaseNotesFile) -and (-not 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = (Resolve-Path (Join-Path $scriptDir "..")).Path
 $cargoToml = Join-Path $root "Cargo.toml"
-$cargoLock = Join-Path $root "Cargo.lock"
 $targetDir = Join-Path $root "target"
 $stageDir = Join-Path $targetDir "velopack-stage"
 $releaseDir = Join-Path $targetDir "velopack-releases"
@@ -373,13 +394,12 @@ if ($ReleaseNotesFile) {
 Set-WorkspaceVersion $cargoToml $Version
 
 Invoke-Checked cargo @("check", "--workspace")
-$lockVersion = Get-LockPackageVersion $cargoLock "prime"
-if ($lockVersion -ne $Version) {
-    Invoke-Checked cargo @("update", "-p", "prime")
+if (@(Get-StaleLockPackages $root $Version).Count -gt 0) {
+    Invoke-Checked cargo @("update", "--workspace")
     Invoke-Checked cargo @("check", "--workspace")
-    $lockVersion = Get-LockPackageVersion $cargoLock "prime"
-    if ($lockVersion -ne $Version) {
-        throw "Cargo.lock still has prime version '$lockVersion' after updating; expected '$Version'."
+    $stale = @(Get-StaleLockPackages $root $Version)
+    if ($stale.Count -gt 0) {
+        throw "Cargo.lock still has $($stale -join ', ') after updating; expected '$Version'."
     }
 }
 
