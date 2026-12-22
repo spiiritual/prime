@@ -1,6 +1,7 @@
 use super::*;
 
 use crate::login::input::LoginInput;
+use crate::login::requests::{self, SignInError};
 
 use super::launch_flow::{
     region_from_player_affinities, resolve_session_region, resolve_session_shard,
@@ -63,7 +64,7 @@ pub(in crate::ui) async fn resolve_session(
     let player_info_requested =
         needs_player_info(token_subject.is_some(), account.region, &session);
     let mut player_info = if player_info_requested {
-        api.player_info(&session.access_token).await.ok()
+        requests::player_info(api, &session.access_token).await.ok()
     } else {
         None
     };
@@ -81,7 +82,7 @@ pub(in crate::ui) async fn resolve_session(
             .ok(),
     };
     if needs_player_info_after_geo(account.region, player_info_requested, looked_up_region) {
-        player_info = api.player_info(&session.access_token).await.ok();
+        player_info = requests::player_info(api, &session.access_token).await.ok();
         if let Some(info) = &player_info {
             // Its `sub` goes through the same PUUID check.
             identity = api_identity(account, Some(info), token_subject.as_deref(), account.shard)?;
@@ -283,10 +284,10 @@ pub(in crate::ui::data) async fn reauth_launcher_backup(
     if let Some(error) = rejected_refresh_token(&refresh_token) {
         return Err(error);
     }
-    let reauth = match api.refresh_token_reauth(&refresh_token).await {
+    let reauth = match requests::refresh_token_reauth(api, &refresh_token).await {
         Ok(reauth) => reauth,
         // Already says what happened and what to do.
-        Err(error @ crate::riot::client::RiotApiError::RefreshTokenRejected(_)) => {
+        Err(error @ SignInError::RefreshTokenRejected(_)) => {
             let error = error.to_string();
             remember_rejected_refresh_token(&refresh_token, &error);
             return Err(error);
@@ -353,7 +354,7 @@ pub(in crate::ui) async fn entitlement_token(
         return Ok(token.clone());
     }
 
-    api.entitlement(&session.access_token)
+    requests::entitlement(api, &session.access_token)
         .await
         .map(|response| response.entitlements_token)
         .map_err(|error| error.to_string())

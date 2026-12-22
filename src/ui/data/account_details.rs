@@ -4,6 +4,7 @@ use super::session::{
     ApiIdentity, ResolvedApiCredentials, refreshed_api_session, resolve_credentials,
 };
 use super::*;
+use crate::login::requests;
 
 /// How many accounts sign in and load at once.
 const ACCOUNTS_AT_ONCE: usize = 3;
@@ -695,8 +696,7 @@ pub(in crate::ui) async fn fetch_profile_identity(
     let api = RiotApi::shared().map_err(|error| error.to_string())?;
     let api_session = refreshed_api_session(&api, &account.login_input()).await?;
     let session = api_session.session;
-    let player_info = api
-        .player_info(&session.access_token)
+    let player_info = requests::player_info(&api, &session.access_token)
         .await
         .map_err(|error| error.to_string())?;
 

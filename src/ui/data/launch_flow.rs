@@ -1,5 +1,6 @@
 use super::session::reauth_launcher_backup;
 use super::*;
+use crate::login::requests;
 
 #[derive(Clone, Debug)]
 pub(in crate::ui) struct LoadedAccounts {
@@ -307,7 +308,7 @@ pub(in crate::ui) async fn resolve_session_shard(
         return fallback;
     };
 
-    api.riot_geo(&session.access_token, id_token)
+    requests::riot_geo(api, &session.access_token, id_token)
         .await
         .ok()
         .and_then(|geo| Shard::from_live_affinity(&geo.affinities.live))
@@ -340,8 +341,7 @@ pub(in crate::ui) async fn resolve_session_region(
             "Riot session did not include an ID token for region resolution".to_string()
         })?;
 
-    let geo = api
-        .riot_geo(&session.access_token, id_token)
+    let geo = requests::riot_geo(api, &session.access_token, id_token)
         .await
         .map_err(|error| error.to_string())?;
 
@@ -451,8 +451,7 @@ async fn resolve_captured_launcher_identity(
 ) -> Result<CapturedLauncherIdentity, String> {
     let api = RiotApi::shared().map_err(|error| error.to_string())?;
     let mut session = reauth_launcher_backup(&api, backup).await?.session;
-    let player_info = api
-        .player_info(&session.access_token)
+    let player_info = requests::player_info(&api, &session.access_token)
         .await
         .map_err(|error| error.to_string())?;
     let puuid = player_info.sub.trim().to_string();
@@ -467,7 +466,7 @@ async fn resolve_captured_launcher_identity(
         .entitlements_token
         .as_ref()
         .is_none_or(|token| token.trim().is_empty())
-        && let Ok(entitlement) = api.entitlement(&session.access_token).await
+        && let Ok(entitlement) = requests::entitlement(&api, &session.access_token).await
     {
         session.entitlements_token = Some(entitlement.entitlements_token);
     }

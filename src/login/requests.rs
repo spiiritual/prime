@@ -1,11 +1,21 @@
 use std::collections::HashMap;
 
+use reqwest::StatusCode;
+use reqwest::header::{ACCEPT, CONTENT_TYPE, USER_AGENT};
+use serde::Deserialize;
 use thiserror::Error;
 use time::OffsetDateTime;
 use url::Url;
 
 use crate::login::AuthSession;
 use crate::riot::auth::jwt_subject;
+use crate::riot::client::{RiotApi, RiotApiError};
+use crate::riot::endpoints::{ENTITLEMENTS_URL, PLAYER_INFO_URL, RIOT_GEO_URL};
+use crate::riot::models::{EntitlementResponse, PlayerInfoResponse, RiotGeoResponse};
+
+const RIOT_TOKEN_URL: &str = "https://auth.riotgames.com/token";
+const RIOT_CLIENT_USER_AGENT: &str =
+    "RiotClient/139.0.8.4969 rso-auth (Windows;10;;Professional, x64)";
 
 #[derive(Clone, Eq, PartialEq)]
 pub struct RedirectTokens {
@@ -100,6 +110,178 @@ pub enum AuthParseError {
     InvalidExpiresIn,
 }
 
+#[derive(Clone, Eq, PartialEq)]
+pub struct RefreshTokenReauth {
+    pub tokens: RedirectTokens,
+    /// A replacement refresh token, when Riot rotates it during the exchange.
+    pub refresh_token: Option<String>,
+}
+
+impl std::fmt::Debug for RefreshTokenReauth {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RefreshTokenReauth")
+            .field("tokens", &"<redacted>")
+            .field(
+                "refresh_token",
+                &self.refresh_token.as_ref().map(|_| "<redacted>"),
+            )
+            .finish()
+    }
+}
+
+/// Exchanges the remembered Riot Client refresh token for fresh access and ID tokens.
+pub async fn refresh_token_reauth(
+    api: &RiotApi,
+    refresh_token: &str,
+) -> Result<RefreshTokenReauth, SignInError> {
+    let response = api
+        .http()
+        .post(RIOT_TOKEN_URL)
+        .header(ACCEPT, "application/json")
+        .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .header(USER_AGENT, RIOT_CLIENT_USER_AGENT)
+        .body(refresh_token_request_body(refresh_token))
+        .send()
+        .await?;
+
+    if matches!(
+        response.status(),
+        StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED
+    ) {
+        let body = response.text().await.unwrap_or_default();
+        return Err(SignInError::RefreshTokenRejected(refresh_token_error_code(
+            &body,
+        )));
+    }
+
+    let body = response.error_for_status()?.text().await?;
+    parse_refresh_token_response(&body)
+}
+
+pub async fn entitlement(
+    api: &RiotApi,
+    access_token: &str,
+) -> Result<EntitlementResponse, SignInError> {
+    api.http()
+        .post(ENTITLEMENTS_URL)
+        .header(CONTENT_TYPE, "application/json")
+        .bearer_auth(access_token)
+        .json(&serde_json::json!({}))
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await
+        .map_err(SignInError::from)
+}
+
+pub async fn player_info(
+    api: &RiotApi,
+    access_token: &str,
+) -> Result<PlayerInfoResponse, SignInError> {
+    api.http()
+        .get(PLAYER_INFO_URL)
+        .bearer_auth(access_token)
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await
+        .map_err(SignInError::from)
+}
+
+pub async fn riot_geo(
+    api: &RiotApi,
+    access_token: &str,
+    id_token: &str,
+) -> Result<RiotGeoResponse, SignInError> {
+    api.http()
+        .put(RIOT_GEO_URL)
+        .bearer_auth(access_token)
+        .json(&serde_json::json!({ "id_token": id_token }))
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await
+        .map_err(SignInError::from)
+}
+
+fn refresh_token_request_body(refresh_token: &str) -> String {
+    url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("grant_type", "refresh_token")
+        .append_pair("refresh_token", refresh_token)
+        .append_pair("client_id", "riot-client")
+        .finish()
+}
+
+#[derive(Deserialize)]
+struct RiotTokenResponse {
+    access_token: Option<String>,
+    id_token: Option<String>,
+    token_type: Option<String>,
+    expires_in: Option<i64>,
+    scope: Option<String>,
+    refresh_token: Option<String>,
+}
+
+/// Riot's OAuth error code from a rejected token request, such as `invalid_grant`.
+fn refresh_token_error_code(body: &str) -> String {
+    #[derive(Deserialize)]
+    struct TokenError {
+        error: Option<String>,
+    }
+
+    serde_json::from_str::<TokenError>(body)
+        .ok()
+        .and_then(|response| response.error)
+        .map(|code| code.trim().to_string())
+        .filter(|code| !code.is_empty())
+        .unwrap_or_else(|| "no reason given".to_string())
+}
+
+fn parse_refresh_token_response(body: &str) -> Result<RefreshTokenReauth, SignInError> {
+    let response: RiotTokenResponse = serde_json::from_str(body)?;
+    let access_token = response
+        .access_token
+        .filter(|token| !token.trim().is_empty())
+        .ok_or_else(|| SignInError::RefreshTokenRejected(refresh_token_error_code(body)))?;
+    let non_empty = |value: Option<String>| value.filter(|value| !value.trim().is_empty());
+
+    Ok(RefreshTokenReauth {
+        tokens: RedirectTokens {
+            access_token,
+            id_token: non_empty(response.id_token),
+            token_type: non_empty(response.token_type).unwrap_or_else(|| "Bearer".to_string()),
+            expires_in_seconds: response.expires_in,
+            scope: non_empty(response.scope),
+        },
+        refresh_token: non_empty(response.refresh_token),
+    })
+}
+
+#[derive(Debug, Error)]
+pub enum SignInError {
+    /// Riot refused the saved login's refresh token, with its OAuth error code. Riot does this
+    /// when the account is signed out somewhere else, its password changes or the login expires.
+    #[error(
+        "Riot signed out this account's saved login ({0}). This happens when the account is \
+         signed out somewhere else, its password changes or the login expires; re-capture this \
+         account's login"
+    )]
+    RefreshTokenRejected(String),
+    #[error("Riot token response was not valid JSON: {0}")]
+    AuthResponseJson(#[from] serde_json::Error),
+    #[error(transparent)]
+    Riot(#[from] RiotApiError),
+}
+
+impl From<reqwest::Error> for SignInError {
+    fn from(error: reqwest::Error) -> Self {
+        Self::Riot(RiotApiError::Http(error))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use base64::Engine;
@@ -153,5 +335,57 @@ mod tests {
             .expect_err("missing token");
 
         assert!(matches!(err, AuthParseError::MissingAccessToken));
+    }
+
+    #[test]
+    fn parses_refresh_token_response() {
+        let reauth = parse_refresh_token_response(
+            r#"{
+                "access_token": "access",
+                "expires_in": 3600,
+                "id_token": "id",
+                "prm_hints": {},
+                "refresh_token": "rotated-refresh",
+                "scope": "openid account",
+                "token_type": "Bearer"
+            }"#,
+        )
+        .expect("tokens");
+
+        assert_eq!(reauth.tokens.access_token, "access");
+        assert_eq!(reauth.tokens.id_token.as_deref(), Some("id"));
+        assert_eq!(reauth.tokens.token_type, "Bearer");
+        assert_eq!(reauth.tokens.expires_in_seconds, Some(3600));
+        assert_eq!(reauth.tokens.scope.as_deref(), Some("openid account"));
+        assert_eq!(reauth.refresh_token.as_deref(), Some("rotated-refresh"));
+    }
+
+    #[test]
+    fn rejects_refresh_token_response_without_access_token() {
+        let err = parse_refresh_token_response(r#"{"error":"invalid_grant"}"#)
+            .expect_err("missing access token");
+
+        assert!(matches!(err, SignInError::RefreshTokenRejected(code) if code == "invalid_grant"));
+    }
+
+    #[test]
+    fn refresh_token_error_code_reads_riots_reason() {
+        assert_eq!(
+            refresh_token_error_code(r#"{"error":"invalid_grant","error_description":""}"#),
+            "invalid_grant"
+        );
+        assert_eq!(refresh_token_error_code("not json"), "no reason given");
+        assert_eq!(
+            refresh_token_error_code(r#"{"error":""}"#),
+            "no reason given"
+        );
+    }
+
+    #[test]
+    fn refresh_token_request_body_is_form_encoded() {
+        assert_eq!(
+            refresh_token_request_body("a+b/c="),
+            "grant_type=refresh_token&refresh_token=a%2Bb%2Fc%3D&client_id=riot-client"
+        );
     }
 }
