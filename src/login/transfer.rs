@@ -14,9 +14,9 @@ use crate::{Message, PrimeApp, Status};
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct AccountExportOutput {
     pub(crate) account_id: AccountId,
-    pub(crate) display_name: String,
+    pub(super) display_name: String,
     payload: String,
-    pub(crate) masked_payload: String,
+    pub(super) masked_payload: String,
 }
 
 impl AccountExportOutput {

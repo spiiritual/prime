@@ -1,6 +1,7 @@
 //! Adding, re-capturing, importing and exporting accounts.
 
 pub(crate) mod capture;
+pub(crate) mod dialogs;
 pub(crate) mod transfer;
 
 use iced::Task;

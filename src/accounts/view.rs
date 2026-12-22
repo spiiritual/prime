@@ -3,7 +3,7 @@ use std::f32::consts::FRAC_PI_2;
 use iced::gradient::Linear;
 use iced::widget::image::Handle;
 use iced::widget::text::Wrapping;
-use iced::widget::{Column, checkbox, column, container, image, row, space, stack, tooltip};
+use iced::widget::{Column, column, container, image, row, space, stack, tooltip};
 use iced::{Color, ContentFit, Element, Font, Length, Padding, Radians, Theme, alignment};
 use time::{OffsetDateTime, UtcOffset};
 
@@ -1263,14 +1263,6 @@ fn first_account_option(
     })
     .on_press_maybe(on_press)
     .into()
-}
-
-pub(crate) fn save_settings_on_add_checkbox(app: &PrimeApp) -> Element<'_, Message> {
-    checkbox(app.login.save_settings_on_add)
-        .label("Save this account's VALORANT settings as a preset")
-        .on_toggle(|value| Message::Login(LoginMessage::SaveSettingsOnAddToggled(value)))
-        .text_size(13)
-        .into()
 }
 
 /// What the Riot client can tell about the account right now, or that it's still checking.

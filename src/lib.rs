@@ -30,7 +30,6 @@ use widgets::theme;
 
 use ::accounts::loading::LoadedAccounts;
 use ::accounts::presets::GameSettingsProfileMetadata;
-use ::login::capture::CapturedAccountDraft;
 use ::login::switch::LaunchAccountResult;
 use accounts::details::{
     AccountActivityCheck, AccountAvailability, AccountAvailabilityRefresh, AccountRanksResult,
