@@ -1,6 +1,6 @@
-use super::session::reauth_launcher_backup;
 use super::*;
 use crate::login::requests;
+use crate::login::session::{reauth_launcher_backup, resolve_session_shard};
 
 #[derive(Clone, Debug)]
 pub(in crate::ui) struct LoadedAccounts {
@@ -292,70 +292,6 @@ pub(in crate::ui) fn is_pending_launcher_capture_error(error: &LauncherSessionEr
         error,
         LauncherSessionError::PrivateSettingsNotFound | LauncherSessionError::MissingRefreshToken
     )
-}
-
-pub(in crate::ui) async fn resolve_session_shard(
-    api: &RiotApi,
-    session: &AuthSession,
-    player_info: Option<&PlayerInfoResponse>,
-    fallback: Shard,
-) -> Shard {
-    if let Some(shard) = player_info.and_then(shard_from_player_affinities) {
-        return shard;
-    }
-
-    let Some(id_token) = session.id_token.as_ref().filter(|token| !token.is_empty()) else {
-        return fallback;
-    };
-
-    requests::riot_geo(api, &session.access_token, id_token)
-        .await
-        .ok()
-        .and_then(|geo| Shard::from_live_affinity(&geo.affinities.live))
-        .unwrap_or(fallback)
-}
-
-pub(in crate::ui) fn shard_from_player_affinities(
-    player_info: &PlayerInfoResponse,
-) -> Option<Shard> {
-    ["live", "pp", "pvp"]
-        .into_iter()
-        .filter_map(|key| player_info.affinity.get(key))
-        .find_map(|value| Shard::from_live_affinity(value))
-}
-
-pub(in crate::ui) async fn resolve_session_region(
-    api: &RiotApi,
-    session: &AuthSession,
-    player_info: Option<&PlayerInfoResponse>,
-) -> Result<ValorantRegion, String> {
-    if let Some(region) = player_info.and_then(region_from_player_affinities) {
-        return Ok(region);
-    }
-
-    let id_token = session
-        .id_token
-        .as_ref()
-        .filter(|token| !token.trim().is_empty())
-        .ok_or_else(|| {
-            "Riot session did not include an ID token for region resolution".to_string()
-        })?;
-
-    let geo = requests::riot_geo(api, &session.access_token, id_token)
-        .await
-        .map_err(|error| error.to_string())?;
-
-    ValorantRegion::from_live_affinity(&geo.affinities.live)
-        .ok_or_else(|| "Riot Geo did not return a supported VALORANT region".to_string())
-}
-
-pub(in crate::ui) fn region_from_player_affinities(
-    player_info: &PlayerInfoResponse,
-) -> Option<ValorantRegion> {
-    ["live", "pp", "pvp"]
-        .into_iter()
-        .filter_map(|key| player_info.affinity.get(key))
-        .find_map(|value| ValorantRegion::from_live_affinity(value))
 }
 
 /// Waits for the new account's sign-in after `prepare_login_capture`, then closes Riot Client and

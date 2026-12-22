@@ -16,9 +16,9 @@ use crate::launch::{
 use crate::login::files::{
     CapturedLauncherSession, LauncherSessionError, apply_launcher_session_backup,
     capture_current_launcher_session, clear_existing_launcher_data_dirs,
-    persist_refreshed_refresh_token, read_backup_refresh_token, remove_launcher_session_backup,
-    remove_legacy_launcher_backups, remove_unreferenced_launcher_backups,
-    sync_current_launcher_session_backup, sync_signed_in_launcher_session,
+    remove_launcher_session_backup, remove_legacy_launcher_backups,
+    remove_unreferenced_launcher_backups, sync_current_launcher_session_backup,
+    sync_signed_in_launcher_session,
 };
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::riot::client::{ApiCredentials, RiotApi};
@@ -29,14 +29,13 @@ use crate::riot::content::{
 };
 use crate::riot::models::{
     AccessoryStoreOffer, BonusStoreOffer, ContractsResponse, GameContentResponse,
-    GameContentSeason, MmrSeasonInfo, PlayerContract, PlayerInfoResponse, PlayerLoadoutResponse,
-    PlayerMmrResponse, PlayerPenaltiesResponse, StoreBundle, StoreOffer, StorefrontResponse,
-    WalletResponse,
+    GameContentSeason, MmrSeasonInfo, PlayerContract, PlayerLoadoutResponse, PlayerMmrResponse,
+    PlayerPenaltiesResponse, StoreBundle, StoreOffer, StorefrontResponse, WalletResponse,
 };
 use crate::riot::region::{Shard, ValorantRegion};
 use crate::storage::{AccountRepository, StoredState};
 
-use self::session::ApiIdentity;
+use crate::login::session::ApiIdentity;
 
 pub(super) mod account_details;
 pub(super) mod game_settings;
@@ -44,7 +43,6 @@ pub(super) mod image_assets;
 pub(super) mod launch_flow;
 pub(super) mod live_match;
 pub(super) mod loadout;
-pub(super) mod session;
 pub(super) mod shop;
 
 pub(super) fn non_empty_path(input: &str) -> Option<PathBuf> {

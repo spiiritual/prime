@@ -1,10 +1,10 @@
 use iced::futures::stream::{self, StreamExt};
 
-use super::session::{
-    ApiIdentity, ResolvedApiCredentials, refreshed_api_session, resolve_credentials,
-};
 use super::*;
 use crate::login::requests;
+use crate::login::session::{
+    ApiIdentity, ResolvedApiCredentials, refreshed_api_session, resolve_credentials,
+};
 
 /// How many accounts sign in and load at once.
 const ACCOUNTS_AT_ONCE: usize = 3;

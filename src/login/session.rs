@@ -1,24 +1,23 @@
-use super::*;
-
+use crate::login::files::{persist_refreshed_refresh_token, read_backup_refresh_token};
 use crate::login::input::LoginInput;
 use crate::login::requests::{self, SignInError};
-
-use super::launch_flow::{
-    region_from_player_affinities, resolve_session_region, resolve_session_shard,
-};
+use crate::login::{AuthSession, LauncherSessionBackup};
+use crate::riot::client::{ApiCredentials, RiotApi};
+use crate::riot::models::PlayerInfoResponse;
+use crate::riot::region::{Shard, ValorantRegion};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(in crate::ui) struct ApiIdentity {
-    pub(in crate::ui) puuid: String,
-    pub(in crate::ui) game_name: Option<String>,
-    pub(in crate::ui) tag_line: Option<String>,
-    pub(in crate::ui) shard: Shard,
-    pub(in crate::ui) region: Option<ValorantRegion>,
+pub struct ApiIdentity {
+    pub puuid: String,
+    pub game_name: Option<String>,
+    pub tag_line: Option<String>,
+    pub shard: Shard,
+    pub region: Option<ValorantRegion>,
 }
 
-pub(in crate::ui) async fn resolve_credentials(
+pub async fn resolve_credentials(
     api: &RiotApi,
-    account: &LoginInput,
+    login: &LoginInput,
     client_version: String,
 ) -> Result<ResolvedApiCredentials, String> {
     let ResolvedSession {
@@ -26,7 +25,7 @@ pub(in crate::ui) async fn resolve_credentials(
         launcher_session,
         identity,
         region,
-    } = resolve_session(api, account).await?;
+    } = resolve_session(api, login).await?;
 
     let entitlements_token = entitlement_token(api, &session).await?;
     if session
@@ -54,15 +53,11 @@ pub(in crate::ui) async fn resolve_credentials(
 
 /// An account's API session with its PUUID-checked identity and region, without the
 /// entitlements token that only game API requests need.
-pub(in crate::ui) async fn resolve_session(
-    api: &RiotApi,
-    account: &LoginInput,
-) -> Result<ResolvedSession, String> {
-    let api_session = active_api_session(api, account).await?;
+pub async fn resolve_session(api: &RiotApi, login: &LoginInput) -> Result<ResolvedSession, String> {
+    let api_session = active_api_session(api, login).await?;
     let session = api_session.session;
     let token_subject = crate::riot::auth::jwt_subject(&session.access_token);
-    let player_info_requested =
-        needs_player_info(token_subject.is_some(), account.region, &session);
+    let player_info_requested = needs_player_info(token_subject.is_some(), login.region, &session);
     let mut player_info = if player_info_requested {
         requests::player_info(api, &session.access_token).await.ok()
     } else {
@@ -70,32 +65,32 @@ pub(in crate::ui) async fn resolve_session(
     };
 
     let mut identity = api_identity(
-        account,
+        login,
         player_info.as_ref(),
         token_subject.as_deref(),
-        account.shard,
+        login.shard,
     )?;
-    let mut looked_up_region = match account.region {
+    let mut looked_up_region = match login.region {
         Some(_) => None,
         None => resolve_session_region(api, &session, player_info.as_ref())
             .await
             .ok(),
     };
-    if needs_player_info_after_geo(account.region, player_info_requested, looked_up_region) {
+    if needs_player_info_after_geo(login.region, player_info_requested, looked_up_region) {
         player_info = requests::player_info(api, &session.access_token).await.ok();
         if let Some(info) = &player_info {
             // Its `sub` goes through the same PUUID check.
-            identity = api_identity(account, Some(info), token_subject.as_deref(), account.shard)?;
+            identity = api_identity(login, Some(info), token_subject.as_deref(), login.shard)?;
             looked_up_region = region_from_player_affinities(info);
         }
     }
-    let region = account.region.or(looked_up_region);
+    let region = login.region.or(looked_up_region);
     // Only a region looked up now is saved, so a request that started before Refresh cleared
     // the saved region can't write the old one back.
     identity.region = looked_up_region;
     identity.shard = match region {
         Some(region) => region.shard(),
-        None => resolve_session_shard(api, &session, player_info.as_ref(), account.shard).await,
+        None => resolve_session_shard(api, &session, player_info.as_ref(), login.shard).await,
     };
 
     Ok(ResolvedSession {
@@ -108,7 +103,7 @@ pub(in crate::ui) async fn resolve_session(
 
 /// Whether to ask userinfo: for the PUUID when the token doesn't name its account, or for the
 /// region when none is saved and Riot Geo can't be asked because there is no ID token.
-pub(in crate::ui) fn needs_player_info(
+pub fn needs_player_info(
     token_has_subject: bool,
     saved_region: Option<ValorantRegion>,
     session: &AuthSession,
@@ -122,7 +117,7 @@ pub(in crate::ui) fn needs_player_info(
 
 /// Whether to ask userinfo for the region after all: none is saved, the lookup (Riot Geo) found
 /// none, and userinfo hasn't been asked yet.
-pub(in crate::ui) fn needs_player_info_after_geo(
+pub fn needs_player_info_after_geo(
     saved_region: Option<ValorantRegion>,
     player_info_requested: bool,
     looked_up_region: Option<ValorantRegion>,
@@ -132,8 +127,8 @@ pub(in crate::ui) fn needs_player_info_after_geo(
 
 /// The Riot account an API session acts as. Fails when the session belongs to a different Riot
 /// account than the profile, so nothing is read or written under the wrong profile.
-pub(in crate::ui) fn api_identity(
-    account: &LoginInput,
+pub fn api_identity(
+    login: &LoginInput,
     player_info: Option<&PlayerInfoResponse>,
     token_subject: Option<&str>,
     shard: Shard,
@@ -141,16 +136,16 @@ pub(in crate::ui) fn api_identity(
     let puuid = player_info
         .map(|info| info.sub.trim().to_string())
         .or_else(|| token_subject.map(|subject| subject.trim().to_string()))
-        .or_else(|| account.puuid.clone())
+        .or_else(|| login.puuid.clone())
         .or_else(|| {
-            account
+            login
                 .launcher_session
                 .as_ref()
                 .map(|backup| backup.puuid.clone())
         })
         .filter(|puuid| !puuid.trim().is_empty())
         .ok_or_else(|| "selected account does not have a Riot PUUID".to_string())?;
-    account
+    login
         .check_puuid(&puuid)
         .map_err(|error| error.to_string())?;
 
@@ -163,55 +158,112 @@ pub(in crate::ui) fn api_identity(
     })
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(in crate::ui) struct ResolvedApiCredentials {
-    pub(in crate::ui) credentials: ApiCredentials,
-    pub(in crate::ui) region: Option<ValorantRegion>,
-    pub(in crate::ui) session: AuthSession,
-    pub(in crate::ui) launcher_session: Option<LauncherSessionBackup>,
-    pub(in crate::ui) identity: ApiIdentity,
+pub async fn resolve_session_shard(
+    api: &RiotApi,
+    session: &AuthSession,
+    player_info: Option<&PlayerInfoResponse>,
+    fallback: Shard,
+) -> Shard {
+    if let Some(shard) = player_info.and_then(shard_from_player_affinities) {
+        return shard;
+    }
+
+    let Some(id_token) = session.id_token.as_ref().filter(|token| !token.is_empty()) else {
+        return fallback;
+    };
+
+    requests::riot_geo(api, &session.access_token, id_token)
+        .await
+        .ok()
+        .and_then(|geo| Shard::from_live_affinity(&geo.affinities.live))
+        .unwrap_or(fallback)
+}
+
+pub fn shard_from_player_affinities(player_info: &PlayerInfoResponse) -> Option<Shard> {
+    ["live", "pp", "pvp"]
+        .into_iter()
+        .filter_map(|key| player_info.affinity.get(key))
+        .find_map(|value| Shard::from_live_affinity(value))
+}
+
+pub async fn resolve_session_region(
+    api: &RiotApi,
+    session: &AuthSession,
+    player_info: Option<&PlayerInfoResponse>,
+) -> Result<ValorantRegion, String> {
+    if let Some(region) = player_info.and_then(region_from_player_affinities) {
+        return Ok(region);
+    }
+
+    let id_token = session
+        .id_token
+        .as_ref()
+        .filter(|token| !token.trim().is_empty())
+        .ok_or_else(|| {
+            "Riot session did not include an ID token for region resolution".to_string()
+        })?;
+
+    let geo = requests::riot_geo(api, &session.access_token, id_token)
+        .await
+        .map_err(|error| error.to_string())?;
+
+    ValorantRegion::from_live_affinity(&geo.affinities.live)
+        .ok_or_else(|| "Riot Geo did not return a supported VALORANT region".to_string())
+}
+
+pub fn region_from_player_affinities(player_info: &PlayerInfoResponse) -> Option<ValorantRegion> {
+    ["live", "pp", "pvp"]
+        .into_iter()
+        .filter_map(|key| player_info.affinity.get(key))
+        .find_map(|value| ValorantRegion::from_live_affinity(value))
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(in crate::ui) struct ResolvedSession {
-    pub(in crate::ui) region: Option<ValorantRegion>,
-    pub(in crate::ui) session: AuthSession,
-    pub(in crate::ui) launcher_session: Option<LauncherSessionBackup>,
-    pub(in crate::ui) identity: ApiIdentity,
+pub struct ResolvedApiCredentials {
+    pub credentials: ApiCredentials,
+    pub region: Option<ValorantRegion>,
+    pub session: AuthSession,
+    pub launcher_session: Option<LauncherSessionBackup>,
+    pub identity: ApiIdentity,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(in crate::ui) struct ApiSession {
-    pub(in crate::ui) session: AuthSession,
-    pub(in crate::ui) launcher_session: Option<LauncherSessionBackup>,
+pub struct ResolvedSession {
+    pub region: Option<ValorantRegion>,
+    pub session: AuthSession,
+    pub launcher_session: Option<LauncherSessionBackup>,
+    pub identity: ApiIdentity,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ApiSession {
+    pub session: AuthSession,
+    pub launcher_session: Option<LauncherSessionBackup>,
 }
 
 /// Whether the account has a login Prime could sign in with: an unexpired token of its own, or
 /// a complete captured launcher session.
-pub(in crate::ui) fn has_saved_login(account: &LoginInput) -> bool {
-    account.session.as_ref().is_some_and(|session| {
+pub fn has_saved_login(login: &LoginInput) -> bool {
+    login.session.as_ref().is_some_and(|session| {
         !session.is_expired()
             && crate::riot::auth::jwt_subject(&session.access_token)
-                .is_none_or(|subject| account.check_puuid(&subject).is_ok())
-    }) || account
+                .is_none_or(|subject| login.check_puuid(&subject).is_ok())
+    }) || login
         .launcher_session
         .as_ref()
         .is_some_and(|backup| backup.is_ready())
 }
 
-pub(in crate::ui) async fn active_api_session(
-    api: &RiotApi,
-    account: &LoginInput,
-) -> Result<ApiSession, String> {
-    if let Some(session) = riot_client_session(account).await {
+pub async fn active_api_session(api: &RiotApi, login: &LoginInput) -> Result<ApiSession, String> {
+    if let Some(session) = riot_client_session(login).await {
         return Ok(session);
     }
 
     // A stored token issued for another Riot account is skipped rather than used as this one.
-    if let Some(session) = &account.session
+    if let Some(session) = &login.session
         && !session.is_expired()
         && crate::riot::auth::jwt_subject(&session.access_token)
-            .is_none_or(|subject| account.check_puuid(&subject).is_ok())
+            .is_none_or(|subject| login.check_puuid(&subject).is_ok())
     {
         return Ok(ApiSession {
             session: session.clone(),
@@ -219,7 +271,7 @@ pub(in crate::ui) async fn active_api_session(
         });
     }
 
-    let Some(backup) = &account.launcher_session else {
+    let Some(backup) = &login.launcher_session else {
         return Err(
             "selected account needs an imported Riot token or a captured launcher session"
                 .to_string(),
@@ -229,26 +281,26 @@ pub(in crate::ui) async fn active_api_session(
     launcher_api_session(api, backup).await
 }
 
-pub(in crate::ui) async fn refreshed_api_session(
+pub async fn refreshed_api_session(
     api: &RiotApi,
-    account: &LoginInput,
+    login: &LoginInput,
 ) -> Result<ApiSession, String> {
-    if let Some(session) = riot_client_session(account).await {
+    if let Some(session) = riot_client_session(login).await {
         return Ok(session);
     }
-    if let Some(backup) = &account.launcher_session {
+    if let Some(backup) = &login.launcher_session {
         return launcher_api_session(api, backup).await;
     }
 
-    active_api_session(api, account).await
+    active_api_session(api, login).await
 }
 
 /// The Riot Client's own session when it's signed in on this PC as this account, so Prime doesn't
 /// refresh a second session alongside the game's. Riot asking for Riot Mobile verification
 /// before ranked lined up with Prime polling through a second session.
-async fn riot_client_session(account: &LoginInput) -> Option<ApiSession> {
-    let puuid = account.puuid.as_deref().or_else(|| {
-        account
+async fn riot_client_session(login: &LoginInput) -> Option<ApiSession> {
+    let puuid = login.puuid.as_deref().or_else(|| {
+        login
             .launcher_session
             .as_ref()
             .map(|backup| backup.puuid.as_str())
@@ -276,7 +328,7 @@ async fn launcher_api_session(
 }
 
 /// Exchanges a captured backup's remembered Riot Client refresh token for an API session.
-pub(in crate::ui::data) async fn reauth_launcher_backup(
+pub async fn reauth_launcher_backup(
     api: &RiotApi,
     backup: &LauncherSessionBackup,
 ) -> Result<ApiSession, String> {
@@ -344,10 +396,7 @@ fn remember_rejected_refresh_token(refresh_token: &str, error: &str) {
     }
 }
 
-pub(in crate::ui) async fn entitlement_token(
-    api: &RiotApi,
-    session: &AuthSession,
-) -> Result<String, String> {
+pub async fn entitlement_token(api: &RiotApi, session: &AuthSession) -> Result<String, String> {
     if let Some(token) = &session.entitlements_token
         && !token.trim().is_empty()
     {
@@ -361,12 +410,10 @@ pub(in crate::ui) async fn entitlement_token(
 }
 
 #[cfg(test)]
-pub(in crate::ui) mod tests {
+pub(crate) mod tests {
     use super::*;
-    use crate::login::AuthSession;
-    use crate::riot::region::{Shard, ValorantRegion};
 
-    pub(in crate::ui) fn redirect_url_for_subject(subject: &str) -> String {
+    pub(crate) fn redirect_url_for_subject(subject: &str) -> String {
         use base64::Engine;
         use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
@@ -519,8 +566,8 @@ pub(in crate::ui) mod tests {
         assert_eq!(identity.puuid, "puuid-a");
     }
 
-    #[test]
-    fn a_stored_token_for_another_riot_account_is_not_used() {
+    #[tokio::test]
+    async fn a_stored_token_for_another_riot_account_is_not_used() {
         let tokens =
             crate::login::requests::parse_redirect_tokens(&redirect_url_for_subject("puuid-b"))
                 .expect("tokens");
@@ -531,7 +578,7 @@ pub(in crate::ui) mod tests {
         };
         let api = crate::riot::client::RiotApi::new().expect("api");
 
-        let result = iced::futures::executor::block_on(super::active_api_session(&api, &account));
+        let result = super::active_api_session(&api, &account).await;
 
         assert!(result.is_err(), "the other account's token was used");
     }

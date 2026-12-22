@@ -2,10 +2,10 @@ use super::*;
 use std::path::PathBuf;
 
 use crate::account::AccountProfile;
+use crate::login::session::ApiIdentity;
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::riot::region::{Shard, ValorantRegion};
 use crate::storage::StoredState;
-use crate::ui::data::session::ApiIdentity;
 
 #[test]
 fn cache_account_api_context_leaves_the_account_alone_for_another_riot_account() {

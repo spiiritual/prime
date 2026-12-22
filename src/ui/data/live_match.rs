@@ -15,7 +15,7 @@ use super::image_assets::{
     cache_map_art, cache_skin_icons, fetch_match_catalog, fetch_weapon_content,
 };
 use super::loadout::{SkinDisplay, resolve_current_skin};
-use super::session::{has_saved_login, resolve_credentials};
+use crate::login::session::{has_saved_login, resolve_credentials};
 
 /// The weapons whose skins the page can show, by category in collection order, as ID and name.
 pub(in crate::ui) const LIVE_MATCH_WEAPON_GROUPS: [(&str, &[(&str, &str)]); 7] = [

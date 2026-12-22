@@ -23,8 +23,6 @@ use super::data::live_match::{
 };
 use super::data::loadout::tests::{battle_pass_display, battle_pass_with_chapters, loaded_loadout};
 use super::data::loadout::{BattlePassProgressDisplay, LoadoutResult, LoadoutSummary};
-use super::data::session::ApiIdentity;
-use super::data::session::tests::redirect_url_for_subject;
 use super::data::shop::tests::{
     bundle_item_json, featured_bundle_json, priced_bundle_json, summary_with_bundles,
 };
@@ -41,6 +39,8 @@ use crate::game_settings::{
     GameSettingsProfileMetadata, GameSettingsProfilePurpose, GameSettingsProfileSummary,
 };
 use crate::login::files::CapturedLauncherSession;
+use crate::login::session::ApiIdentity;
+use crate::login::session::tests::redirect_url_for_subject;
 use crate::login::{AccountId, AuthSession, LauncherSessionBackup};
 use crate::riot::chat_proxy::{ChatProxy, PresenceStatus};
 use crate::riot::region::{Shard, ValorantRegion};
