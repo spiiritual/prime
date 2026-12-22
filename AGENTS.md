@@ -218,7 +218,10 @@ written.
 - While the Riot Client on this PC is signed in as an account, that account's requests use the Riot
   Client's own session (`/entitlements/v1/token` on its local API) instead of refreshing a second
   one. Riot asking for Riot Mobile verification before ranked lined up with Prime polling through
-  a second session. A refresh token Riot rejects isn't sent again until Prime restarts.
+  a second session. Checked by hand on 2026-12-21 with 0.3.4: launched from Prime and left open for an
+  hour, through a token renewal, ranked still queued with no prompt. The old version wasn't retested,
+  so the cause is likely, not proven; a prompt logs `mfaverifymodal` in VALORANT's `ShooterGame.log`.
+  A refresh token Riot rejects isn't sent again until Prime restarts.
 - Signing the account out anywhere revokes its saved refresh token (`invalid_grant`), and only a
   re-capture fixes it. Signing in or launching the game elsewhere does not revoke it.
 - Each account's region is saved after the first Riot Geo lookup and reused; the shard comes from
