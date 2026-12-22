@@ -40,7 +40,8 @@ Accounts tab:
   off from its servers. So Prime waits until Riot Client is signed in as that account, up to date and
   allows a launch, saves the login it renewed while signing in, and asks once for the game over the
   local API. The button shows what it waits for, and says so when Riot Client needs the player to
-  sign in or press Play.
+  sign in or press Play. A launch ends after 5 minutes without the game, 10 without progress on an
+  update, or a minute after Riot Client closes.
 - Shows each account's rank, level and penalties, and refreshes its PUUID, Riot ID and shard on request.
 - Exports and imports an account, with its captured login, as text. Exports are copied to the clipboard
   without entering Windows clipboard history.

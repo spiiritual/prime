@@ -20,10 +20,10 @@ const AUTO_START_PATIENCE: Duration = Duration::from_secs(30);
 const START_PATIENCE: Duration = Duration::from_secs(45);
 /// How long Riot Client may be gone, once it was open, before the launch ends.
 const CLOSED_LIMIT: Duration = Duration::from_secs(60);
-/// How long an update may go without progress before the launch ends.
-const UPDATE_LIMIT: Duration = Duration::from_secs(600);
-/// How long a launch may take, updates aside. It starts again when the game is asked for or runs.
+/// How long a launch may take. It starts over when the game is asked for or starts running.
 const LAUNCH_LIMIT: Duration = Duration::from_secs(300);
+/// The same once VALORANT has been updating, counted from the update's last progress.
+const UPDATE_LIMIT: Duration = Duration::from_secs(600);
 
 /// What a launch is waiting for.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -77,11 +77,18 @@ pub(crate) struct GameStart {
     since: (Blocker, Duration),
     /// When the time a launch may take last started over.
     limit_from: Duration,
+    /// The update's progress when last seen, empty before one and once the game is asked for.
     update_progress: String,
-    /// When Riot Client first may have been starting the game by itself.
-    auto_start_from: Option<Duration>,
+    /// Since when nothing but its own auto-start has held Riot Client up.
+    ready_since: Option<Duration>,
+    /// Whether Riot Client may be starting the game by itself since then.
+    may_auto_start: bool,
+    /// What it said about that at the last look.
+    said_auto_start: bool,
     opened: bool,
     login_saved: bool,
+    game_running: bool,
+    /// The game ran since Riot Client opened, so it isn't one this launch closed.
     game_seen: bool,
     asked: Option<Asked>,
 }
@@ -111,9 +118,12 @@ impl GameStart {
             since: (Blocker::Closed, Duration::ZERO),
             limit_from: Duration::ZERO,
             update_progress: String::new(),
-            auto_start_from: None,
+            ready_since: None,
+            may_auto_start: false,
+            said_auto_start: false,
             opened: false,
             login_saved: false,
+            game_running: false,
             game_seen: false,
             asked: None,
         }
@@ -126,19 +136,24 @@ impl GameStart {
         game_running: bool,
         now: Duration,
     ) -> Step {
-        if game_running && !self.game_seen {
-            self.game_seen = true;
+        self.opened |= riot_client.is_some();
+        self.game_seen |= game_running && self.opened;
+        if game_running && !self.game_running {
             self.limit_from = now;
         }
-        if riot_client.is_some_and(|riot_client| riot_client.may_auto_start) {
-            self.auto_start_from.get_or_insert(now);
-        }
+        self.game_running = game_running;
         let blocker = self.blocker(riot_client, now);
         if self.since.0 != blocker {
             self.since = (blocker, now);
         }
         let waited = now.saturating_sub(self.since.1);
-        self.opened |= riot_client.is_some();
+        if let Some(riot_client) = riot_client
+            && blocker == Blocker::Updating
+            && self.update_progress != riot_client.update_progress
+        {
+            self.update_progress = riot_client.update_progress.clone();
+            self.limit_from = now;
+        }
 
         if game_running {
             return if self.over_limit(now) {
@@ -166,6 +181,7 @@ impl GameStart {
                 Blocker::Nothing if self.login_saved => {
                     self.asked = Some(Asked::Waiting);
                     self.limit_from = now;
+                    self.update_progress.clear();
                     return Step::Ask;
                 }
                 Blocker::Nothing => {
@@ -182,20 +198,12 @@ impl GameStart {
         };
         self.login_saved = false;
 
-        if let Some(riot_client) = riot_client
-            && stage == LaunchStage::Updating
-        {
-            if self.update_progress != riot_client.update_progress {
-                self.update_progress = riot_client.update_progress.clone();
-                self.since.1 = now;
-            } else if waited >= UPDATE_LIMIT {
-                return Step::GiveUp("VALORANT's update stopped moving; look at it in Riot Client");
-            }
-            self.limit_from = now;
-        }
         if self.over_limit(now) {
             return Step::GiveUp(match stage {
                 LaunchStage::Opening => "Riot Client didn't open",
+                LaunchStage::Updating => {
+                    "VALORANT's update stopped moving; look at it in Riot Client"
+                }
                 LaunchStage::SigningIn | LaunchStage::NeedsSignIn => {
                     "Riot Client didn't sign in to this account. Sign in there, or re-capture its login"
                 }
@@ -216,28 +224,47 @@ impl GameStart {
     }
 
     fn over_limit(&self, now: Duration) -> bool {
-        now.saturating_sub(self.limit_from) >= LAUNCH_LIMIT
+        let limit = if self.update_progress.is_empty() {
+            LAUNCH_LIMIT
+        } else {
+            UPDATE_LIMIT
+        };
+        now.saturating_sub(self.limit_from) >= limit
     }
 
-    fn blocker(&self, riot_client: Option<&LaunchReadiness>, now: Duration) -> Blocker {
+    fn blocker(&mut self, riot_client: Option<&LaunchReadiness>, now: Duration) -> Blocker {
         let Some(riot_client) = riot_client else {
+            self.ready_since = None;
             return Blocker::Closed;
         };
+        let said_auto_start = self.said_auto_start;
+        self.said_auto_start = riot_client.may_auto_start;
         // Never start the game as anyone but the account this launch is for.
         let signed_in = riot_client
             .signed_in_puuid
             .as_deref()
             .is_some_and(|puuid| puuid.eq_ignore_ascii_case(&self.puuid));
-        if !signed_in {
+        let blocker = if !signed_in {
             Blocker::SignIn
         } else if riot_client.install == InstallState::Updating {
             Blocker::Updating
         } else if riot_client.install != InstallState::UpToDate || !riot_client.can_launch {
             Blocker::NotReady
-        } else if self
-            .auto_start_from
-            .is_some_and(|from| now.saturating_sub(from) < AUTO_START_PATIENCE)
-        {
+        } else {
+            Blocker::Nothing
+        };
+        if blocker != Blocker::Nothing {
+            self.ready_since = None;
+            return blocker;
+        }
+
+        // Riot Client can only start the game from here on, and may stop saying it will as it does.
+        let since = *self.ready_since.get_or_insert_with(|| {
+            self.may_auto_start = said_auto_start;
+            now
+        });
+        self.may_auto_start |= riot_client.may_auto_start;
+        if self.may_auto_start && now.saturating_sub(since) < AUTO_START_PATIENCE {
             Blocker::AutoStart
         } else {
             Blocker::Nothing
@@ -428,6 +455,72 @@ mod tests {
             assert_eq!(look(&mut start, &later, 30), Step::SaveLogin);
             assert_eq!(look(&mut start, &later, 31), Step::Ask);
         }
+    }
+
+    #[test]
+    fn auto_start_gets_its_time_from_when_riot_client_could_use_it() {
+        let auto = LaunchReadiness {
+            may_auto_start: true,
+            ..ready()
+        };
+        let auto_signed_out = LaunchReadiness {
+            may_auto_start: true,
+            ..signed_out()
+        };
+        let auto_updating = LaunchReadiness {
+            may_auto_start: true,
+            ..updating("1")
+        };
+        for held_up in [auto_signed_out, auto_updating] {
+            for later in [auto.clone(), ready()] {
+                let mut start = GameStart::new(PUUID);
+                for second in 0..60 {
+                    look(&mut start, &held_up, second);
+                }
+                for second in 60..90 {
+                    assert_eq!(look(&mut start, &later, second), STARTING);
+                }
+                assert_eq!(look(&mut start, &later, 90), Step::SaveLogin);
+            }
+        }
+    }
+
+    #[test]
+    fn a_game_still_closing_does_not_stop_the_launch() {
+        let mut start = GameStart::new(PUUID);
+        assert_eq!(start.next(None, true, secs(0)), STARTING);
+        assert_eq!(look(&mut start, &ready(), 1), Step::SaveLogin);
+        assert_eq!(look(&mut start, &ready(), 2), Step::Ask);
+    }
+
+    #[test]
+    fn a_game_started_again_by_hand_gets_the_whole_time() {
+        let mut start = GameStart::new(PUUID);
+        start.next(Some(&ready()), true, secs(0));
+        assert_eq!(look(&mut start, &ready(), 280), NEEDS_PLAY);
+        assert_eq!(start.next(Some(&ready()), true, secs(290)), STARTING);
+        assert_eq!(start.next(Some(&ready()), true, secs(310)), STARTING);
+    }
+
+    #[test]
+    fn an_update_that_keeps_failing_ends_the_launch() {
+        let outdated = LaunchReadiness {
+            install: InstallState::NeedsPlayer,
+            ..ready()
+        };
+        let mut start = GameStart::new(PUUID);
+        for second in 0..600 {
+            let state = if second % 60 < 30 {
+                &updating("1")
+            } else {
+                &outdated
+            };
+            assert!(matches!(look(&mut start, state, second), Step::Wait(_)));
+        }
+        assert!(matches!(
+            look(&mut start, &updating("1"), 600),
+            Step::GiveUp(_)
+        ));
     }
 
     #[test]
