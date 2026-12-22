@@ -14,8 +14,9 @@ gh workflow run release.yml -f channel=beta # a beta, for people who joined beta
 .\scripts\release.ps1 -UseGeneratedNotes -Publish   # the same release from this PC
 ```
 
-GitHub Actions: `ci.yml` runs clippy (warnings denied) with all targets and again without them (a
-build without `test-support`), and the tests on pushes to master and on PRs.
+GitHub Actions: `ci.yml` runs, on pushes to master and on PRs, clippy (warnings denied) with all
+targets and again without them (a build without `test-support`), the tests, and `cargo check
+--all-targets` for each crate in `crates/` on its own.
 `release.yml` (run by hand; inputs `channel`, `bump`, `version`, `notes`) downloads the latest release so Velopack
 can build a delta, then runs `scripts/release.ps1 -Publish`, which pushes the release commit and tag to
 master. Pull afterwards. Dependabot opens one grouped Cargo PR weekly and Actions bumps monthly.

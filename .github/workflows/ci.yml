@@ -16,3 +16,13 @@ jobs:
       # only a build without it has.
       - run: cargo clippy --workspace -- -D warnings
       - run: cargo test --workspace
+      # --workspace builds with every crate's features together, which hides one a crate only gets
+      # because another turns it on.
+      - name: Check each crate on its own
+        run: |
+          $failed = @()
+          foreach ($crate in Get-ChildItem crates -Directory) {
+            cargo check -p $crate.Name --all-targets
+            if ($LASTEXITCODE -ne 0) { $failed += $crate.Name }
+          }
+          if ($failed) { throw "cargo check failed for: $($failed -join ', ')" }
