@@ -7,7 +7,7 @@ use iced::widget::{Column, checkbox, column, container, image, row, space, stack
 use iced::{Color, ContentFit, Element, Font, Length, Padding, Radians, Theme, alignment};
 use time::{OffsetDateTime, UtcOffset};
 
-use crate::account::{AccountProfile, CompetitiveRank};
+use ::accounts::profile::{AccountProfile, CompetitiveRank};
 use ::login::AccountId;
 
 use crate::ui::components::{
@@ -467,7 +467,7 @@ fn tab_strip(app: &PrimeApp) -> Element<'_, Message> {
         .settings_profiles
         .iter()
         .filter(|profile| {
-            profile.purpose == crate::game_settings::GameSettingsProfilePurpose::Profile
+            profile.purpose == ::accounts::presets::GameSettingsProfilePurpose::Profile
         })
         .count();
     let tabs = row![

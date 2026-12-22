@@ -17,10 +17,10 @@ use riot::region::ValorantRegion;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use crate::account::{
+use ::accounts::profile::{
     AccountPenalty, AccountPenaltyDuration, AccountPenaltyStatus, AccountProfile, CompetitiveRank,
 };
-use crate::storage::StoredState;
+use ::accounts::storage::StoredState;
 use ::login::session::ApiIdentity;
 use ::login::{AccountId, AuthSession, LauncherSessionBackup};
 

@@ -8,7 +8,7 @@ use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::account::AccountProfile;
+use crate::profile::AccountProfile;
 use ::login::files::{
     PRIVATE_SETTINGS_FILE, private_settings_refresh_token, private_settings_signed_in_puuid,
 };
@@ -661,7 +661,7 @@ mod tests {
     #[test]
     fn import_drops_fields_this_build_does_not_know() {
         let mut account = AccountProfile::new("Main", Shard::Na).expect("account");
-        account.competitive_rank = Some(crate::account::CompetitiveRank::new(15, "Gold 1", 42));
+        account.competitive_rank = Some(crate::profile::CompetitiveRank::new(15, "Gold 1", 42));
         let mut package = serde_json::to_value(AccountExportPackage {
             version: EXPORT_VERSION,
             account,

@@ -33,13 +33,13 @@ use super::{
     masked_account_export_payload, status_bar_visible, status_spinner_active, status_time_left,
     status_visible_at,
 };
-use crate::account::{AccountPenaltyStatus, AccountProfile, CompetitiveRank};
-use crate::account_loading::load_accounts;
-use crate::account_loading::tests::account_with_backup;
-use crate::game_settings::{
+use ::accounts::loading::account_with_backup;
+use ::accounts::loading::load_accounts;
+use ::accounts::presets::{
     GameSettingsProfileMetadata, GameSettingsProfilePurpose, GameSettingsProfileSummary,
 };
-use crate::storage::{AccountRepository, StoredState};
+use ::accounts::profile::{AccountPenaltyStatus, AccountProfile, CompetitiveRank};
+use ::accounts::storage::{AccountRepository, StoredState};
 use ::login::capture::CapturedAccountDraft;
 use ::login::files::CapturedLauncherSession;
 use ::login::session::ApiIdentity;

@@ -1,7 +1,7 @@
 use riot::region::Shard;
 use tempfile::tempdir;
 
-use crate::account::{
+use crate::profile::{
     AccountPenaltyDuration, AccountPenaltyStatus, AccountProfile, CompetitiveRank,
 };
 

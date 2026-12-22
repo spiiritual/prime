@@ -9,17 +9,17 @@ use iced::{
 };
 use time::{OffsetDateTime, UtcOffset};
 
-use crate::account::AccountProfile;
-use crate::game_settings::{
-    CrosshairLines, CrosshairSummary, GameSettingsProfileMetadata, GameSettingsProfilePurpose,
-    GameSettingsProfileSummary, Rgba,
-};
 use crate::ui::components::{
     account_avatar, anchored_popover, card_style, mono, outlined, spinner,
 };
 use crate::ui::shell::popover_style;
 use crate::ui::theme::{self, Icon, button, text};
 use crate::ui::{Message, PrimeApp, SettingsChange};
+use ::accounts::presets::{
+    CrosshairLines, CrosshairSummary, GameSettingsProfileMetadata, GameSettingsProfilePurpose,
+    GameSettingsProfileSummary, Rgba,
+};
+use ::accounts::profile::AccountProfile;
 use ::login::AccountId;
 
 use super::accounts::{menu_item, now_unix, relative_time_label};
@@ -1143,7 +1143,7 @@ pub(in crate::ui) fn original_settings(app: &PrimeApp) -> Vec<&GameSettingsProfi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game_settings::{CrosshairCenterDot, CrosshairOutline};
+    use ::accounts::presets::{CrosshairCenterDot, CrosshairOutline};
 
     fn plus(outline: Option<CrosshairOutline>) -> CrosshairSummary {
         CrosshairSummary {

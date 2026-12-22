@@ -19,12 +19,12 @@ use platform::image_cache::{CacheUsage, ImageCache};
 use platform::updater::{AvailableUpdate, UpdateCheckOutcome};
 use riot::chat_proxy::{ChatProxy, PresenceStatus};
 
-use crate::storage::{AccountRepository, StoredState};
+use ::accounts::storage::{AccountRepository, StoredState};
 use ::login::AccountId;
 use aim::{AimMessage, AimTrainerTab};
 
-use crate::account_loading::LoadedAccounts;
-use crate::game_settings::GameSettingsProfileMetadata;
+use ::accounts::loading::LoadedAccounts;
+use ::accounts::presets::GameSettingsProfileMetadata;
 use ::login::capture::CapturedAccountDraft;
 use ::login::switch::LaunchAccountResult;
 use data::account_details::{
@@ -1071,7 +1071,7 @@ enum Message {
     ImportAccountInputChanged(String),
     CancelImportAccount,
     ConfirmImportAccount,
-    AccountImported(Result<crate::account_transfer::ImportedAccount, String>),
+    AccountImported(Result<::accounts::transfer::ImportedAccount, String>),
     RequestDeleteAccount(AccountId),
     CancelDeleteAccount,
     ConfirmDeleteAccount(AccountId),

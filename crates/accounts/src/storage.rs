@@ -13,7 +13,7 @@ use riot::chat_proxy::PresenceStatus;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::account::AccountProfile;
+use crate::profile::AccountProfile;
 
 const STORAGE_VERSION: u32 = 1;
 

@@ -168,17 +168,16 @@ Off by default, so release builds leave it out.
 ## Code layout
 
 The workspace is being split into crates (`docs/superpowers/specs/2026-12-22-crates-design.md`). The
-root package `prime` is the app, and the others live in `crates/`. Only `platform`, `riot`, `aim` and
-`login` exist so far; the rest of the code is still in `prime`'s `src/`.
+root package `prime` is the app, and the others live in `crates/`.
 
-| Crate | Holds | May use | Exists |
-|---|---|---|---|
-| `platform` | Windows and file helpers, logs, updates, image cache | none of ours | yes |
-| `riot` | Riot's servers, Riot Client on this PC, chat proxy | `platform` | yes |
-| `aim` | the aim trainer game and raw mouse input | `platform` | yes |
-| `login` | everything about logins, no UI | `riot`, `platform` | yes |
-| `accounts` | account profiles, `accounts.json`, export and import, settings presets | `login`, `riot`, `aim`, `platform` | not yet |
-| `prime` | the app | all of them | yes |
+| Crate | Holds | May use |
+|---|---|---|
+| `platform` | Windows and file helpers, logs, updates, image cache | none of ours |
+| `riot` | Riot's servers, Riot Client on this PC, chat proxy | `platform` |
+| `aim` | the aim trainer game and raw mouse input | `platform` |
+| `login` | everything about logins, no UI | `riot`, `platform` |
+| `accounts` | account profiles, `accounts.json`, export and import, settings presets | `login`, `riot`, `aim`, `platform` |
+| `prime` | the app | all of them |
 
 `login`, `riot` and `accounts` never depend on `iced`, so neither do `platform` and `aim`. The
 version and dependency versions are set once, in the root `Cargo.toml` (`[workspace.package]` and
@@ -212,8 +211,13 @@ account's API session, identity, region and shard; `capture.rs` login capture; `
 switching accounts and launching; `files/` the Riot Client's saved login on disk. It uses no iced,
 account profiles, storage or UI. The app writes `::login::` with the leading colons.
 
+`crates/accounts/src/`: the accounts Prime keeps. `profile.rs` has `AccountProfile`, with its rank
+and penalties; `storage.rs` `accounts.json` and `storage::EXPERIMENTS`; `loading.rs` loading the
+accounts at startup; `transfer.rs` export and import; `presets.rs` (and `presets/`) saved VALORANT
+settings. It uses no iced or UI. The app writes `::accounts::` with the leading colons.
+
 Within `prime`, dependencies run one way: `src/ui/data` → `src/ui/app.rs` → views, all of them on
-top of the `login` and `riot` crates.
+top of the `accounts`, `login` and `riot` crates.
 
 - `src/ui/data/`: async loaders and view models for Shop, Loadout, Battle Pass, account details,
   images and settings profiles.
@@ -221,8 +225,6 @@ top of the `login` and `riot` crates.
   the subscription.
 - Views: `src/ui/screens/*` (one per tab), `src/ui/shell.rs` (header, status bar, dialogs) and
   `src/ui/components.rs` (shared widgets).
-- Outside the UI: `account.rs`, `account_loading.rs`, `storage.rs`, `account_transfer.rs`
-  and `game_settings.rs`.
 
 Local data: `%APPDATA%\spiiritual\prime\config\` holds `accounts.json`, `launcher-backups\` and
 `settings-profiles\`. Downloaded images go in `%LOCALAPPDATA%\spiiritual\prime\cache\images\`.
@@ -301,7 +303,8 @@ written.
   helpers such as `test_app` in `mod.rs`. Tests of one module's functions live with that module: in an
   inline `mod tests` block, or in a sibling `<module>/tests.rs` (`#[cfg(test)] mod tests;`) once they're
   about half the file. A crate's tests live in that crate. Fixtures for a type live with its tests,
-  `pub(in crate::ui)` when the UI tests use them (`pub(crate)` when the module is outside `ui`).
+  `pub(in crate::ui)` when the UI tests use them; one in another crate is `pub` behind that crate's
+  `test-support` feature.
 - `app.update` returns lazy `Task`s. Tests assert on state and `task.units()` and never run a task.
 - Build apps with `test_app(tempdir)`, and point `app.image_cache` at a tempdir when a test could touch
   it, so tests never touch the real `accounts.json`, Riot Client data or image cache.

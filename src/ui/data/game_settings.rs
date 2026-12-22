@@ -2,7 +2,7 @@ use riot::endpoints::player_preferences_base_url;
 use time::OffsetDateTime;
 
 use super::*;
-use crate::game_settings::{
+use ::accounts::presets::{
     GameSettingsProfile, GameSettingsProfileMetadata, GameSettingsProfilePurpose,
     GameSettingsProfileRepository, VALORANT_PLAYER_SETTINGS_TYPE, ValorantSettingsDocument,
     apply_preset, new_profile_id,

@@ -252,7 +252,7 @@ fn import_result_is_not_replaced_by_a_details_reload() {
     let imported = AccountProfile::new("Alt", Shard::Na).expect("alt");
 
     let _ = app.update(Message::AccountImported(Ok(
-        crate::account_transfer::ImportedAccount {
+        ::accounts::transfer::ImportedAccount {
             original_id: AccountId::new(),
             account: imported,
             id_changed: true,

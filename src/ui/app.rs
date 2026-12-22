@@ -6,10 +6,10 @@ use platform::updater::{UpdateCheckOutcome, check_for_update, download_and_prepa
 use riot::launch::{check_riot_client_window_visible, start_chat_proxy, valorant_is_running};
 use std::path::Path;
 
-use crate::account::{AccountPenaltyStatus, AccountProfile, CompetitiveRank};
-use crate::account_loading::load_accounts;
-use crate::account_transfer::{export_account, import_account};
-use crate::storage::{AccountRepository, StoredState};
+use ::accounts::loading::load_accounts;
+use ::accounts::profile::{AccountPenaltyStatus, AccountProfile, CompetitiveRank};
+use ::accounts::storage::{AccountRepository, StoredState};
+use ::accounts::transfer::{export_account, import_account};
 use ::login::capture::{
     finish_account_capture, finish_verified_launcher_session_login, prepare_login_capture,
     start_current_account_capture,
@@ -2982,7 +2982,7 @@ impl PrimeApp {
 
     /// How Prime is set up, for Export logs: no account names, IDs or tokens.
     pub(super) fn system_info(&self) -> String {
-        let experiments: Vec<&str> = crate::storage::EXPERIMENTS
+        let experiments: Vec<&str> = ::accounts::storage::EXPERIMENTS
             .iter()
             .map(|&(name, _)| name)
             .filter(|name| self.experiment(name))
@@ -3740,7 +3740,7 @@ impl PrimeApp {
     /// Experiments are for beta: other builds don't show them and run without them. Beta hides
     /// the page too while the build has none.
     pub(super) fn experiments_shown(&self) -> bool {
-        !crate::storage::EXPERIMENTS.is_empty()
+        !::accounts::storage::EXPERIMENTS.is_empty()
             && self.update_channel.as_deref() == Some(platform::updater::BETA_CHANNEL)
     }
 

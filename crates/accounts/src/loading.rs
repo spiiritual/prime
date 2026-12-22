@@ -63,17 +63,38 @@ pub fn load_accounts(repo: &AccountRepository) -> Result<LoadedAccounts, String>
     })
 }
 
-#[cfg(test)]
-pub(crate) mod tests {
-    use std::fs;
-    use std::path::Path;
+/// Test fixture: an account with a captured launcher session holding `settings`, under
+/// `backup_root`.
+#[cfg(any(test, feature = "test-support"))]
+pub fn account_with_backup(
+    backup_root: &std::path::Path,
+    name: &str,
+    settings: &str,
+) -> crate::profile::AccountProfile {
+    let mut account =
+        crate::profile::AccountProfile::new(name, riot::region::Shard::Na).expect("account");
+    let data_dir = backup_root.join(account.id.to_string()).join("Data");
+    std::fs::create_dir_all(&data_dir).expect("backup data dir");
+    std::fs::write(data_dir.join("RiotGamesPrivateSettings.yaml"), settings).expect("settings");
+    account
+        .attach_launcher_session(::login::LauncherSessionBackup {
+            data_dir,
+            captured_at_unix: 100,
+            puuid: format!("{name}-puuid"),
+            unknown: Default::default(),
+        })
+        .expect("attach backup");
+    account
+}
 
-    use riot::region::Shard;
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
     use tempfile::tempdir;
 
     use super::*;
-    use crate::account::AccountProfile;
-    use ::login::{AccountId, LauncherSessionBackup};
+    use ::login::AccountId;
 
     #[test]
     fn loading_accounts_removes_unreferenced_backup_slots() {
@@ -172,25 +193,5 @@ pub(crate) mod tests {
         );
         let saved = repo.load().expect("reload saved state");
         assert_eq!(find(&saved, legacy.id).launcher_session, None);
-    }
-
-    pub(crate) fn account_with_backup(
-        backup_root: &Path,
-        name: &str,
-        settings: &str,
-    ) -> AccountProfile {
-        let mut account = AccountProfile::new(name, Shard::Na).expect("account");
-        let data_dir = backup_root.join(account.id.to_string()).join("Data");
-        fs::create_dir_all(&data_dir).expect("backup data dir");
-        fs::write(data_dir.join("RiotGamesPrivateSettings.yaml"), settings).expect("settings");
-        account
-            .attach_launcher_session(LauncherSessionBackup {
-                data_dir,
-                captured_at_unix: 100,
-                puuid: format!("{name}-puuid"),
-                unknown: Default::default(),
-            })
-            .expect("attach backup");
-        account
     }
 }

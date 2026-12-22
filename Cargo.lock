@@ -19,6 +19,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 
 [[package]]
+name = "accounts"
+version = "0.3.4"
+dependencies = [
+ "aim",
+ "base64 0.23.1",
+ "flate2",
+ "login",
+ "platform",
+ "riot",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3155,9 +3172,8 @@ checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 name = "prime"
 version = "0.3.4"
 dependencies = [
+ "accounts",
  "aim",
- "base64 0.23.1",
- "flate2",
  "iced",
  "image",
  "log",
@@ -3165,10 +3181,8 @@ dependencies = [
  "platform",
  "reqwest",
  "riot",
- "serde",
  "serde_json",
  "tempfile",
- "thiserror 2.0.21",
  "time",
  "tokio",
  "tray-icon",

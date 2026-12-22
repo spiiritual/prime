@@ -7,8 +7,8 @@ use iced::{Color, ContentFit, Element, Length, Padding, Theme, alignment};
 use riot::chat_proxy::PresenceStatus;
 use std::path::PathBuf;
 
-use crate::account::AccountProfile;
-use crate::game_settings::{GameSettingsProfileMetadata, GameSettingsProfilePurpose};
+use ::accounts::presets::{GameSettingsProfileMetadata, GameSettingsProfilePurpose};
+use ::accounts::profile::AccountProfile;
 
 use super::components::{
     account_avatar, anchored_popover, anchored_popover_above, balances_unavailable,

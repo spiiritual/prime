@@ -121,7 +121,7 @@ pub enum AccountPenaltyStatus {
 }
 
 impl AccountPenaltyStatus {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn penalized_for(rating_name: Option<String>, duration: AccountPenaltyDuration) -> Self {
         Self::Penalized {
             penalties: vec![AccountPenalty::new(rating_name, duration)],

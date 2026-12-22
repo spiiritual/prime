@@ -3,8 +3,8 @@ use riot::region::{Shard, ValorantRegion};
 use super::*;
 use std::path::PathBuf;
 
-use crate::account::AccountProfile;
-use crate::storage::StoredState;
+use ::accounts::profile::AccountProfile;
+use ::accounts::storage::StoredState;
 use ::login::session::ApiIdentity;
 use ::login::{AccountId, AuthSession, LauncherSessionBackup};
 
